@@ -62,7 +62,7 @@ compose.yaml    mongodb-atlas-local for development
 ### Tests
 
 - Vitest: unit tests next to the code (`*.test.ts`), first ones for the Zod schemas (sign-up, username).
-- Playwright: `e2e/auth.spec.ts` signs up, signs out, signs in, changes the username. `pnpm test:e2e` drops and re-runs `db:setup` on `photomorph_test`, then starts its own server on port 3100 (`NEXT_DIST_DIR=.next-e2e`), so it runs next to `pnpm dev`.
+- Playwright: `e2e/auth.spec.ts` signs up, signs out, signs in, changes the username. `pnpm test:e2e` drops and re-runs `db:setup` on `photomorph_test`, then starts its own production server on port 3100 (`pnpm build && pnpm start`), which runs next to `pnpm dev` because Next 16 keeps dev output in `.next/dev`.
 
 ### CI (step 12)
 
