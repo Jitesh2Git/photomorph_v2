@@ -17,6 +17,8 @@ concurrency:
 
 jobs:
   checks:
+    # The `main` ruleset requires this check by name: rename both together.
+    name: Lint, typecheck and tests
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
