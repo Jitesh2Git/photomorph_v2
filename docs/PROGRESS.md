@@ -74,7 +74,12 @@ Plan: `docs/plans/phase-1.md`.
   - Note: `rateLimit: { enabled: true, storage: "database", modelName: "rate_limit", customRules }` in `lib/auth.ts`. Better Auth's defaults are production-only and memory storage (useless across Vercel instances). Keys are `<ip>|<path>`; the IP comes from `x-forwarded-for` (a single value, as Vercel sends it), `127.0.0.1`/all-zeros locally. Better Auth creates `rate_limits_key_uidx` and prunes old rows itself; setup step `003-rate-limits` adds the validator.
   - Note: tested on the running app: 6 wrong sign-ins → `401 ×5`, then `429` with `X-Retry-After: 600`; the form says "Too many attempts. Try again in a few minutes." Unlock while testing: `db.rate_limits.deleteMany({})` in mongosh.
   - Gotcha: the limiter only runs for HTTP calls to `/api/auth/*`; server-side `auth.api.*` calls (proxy, pages) aren't counted.
-- [ ] 11. **Tests:** Vitest unit tests, Playwright smoke test on `photomorph_test`
+- [x] 11. **Tests:** Vitest unit tests, Playwright smoke test on `photomorph_test`
+  - [x] 11a. Vitest 5.1.2 (`vitest.config.mts`, Node environment, `*.test.ts` next to the code): 11 tests for the auth and profile schemas and `authErrorMessage`
+  - Note: no React plugin, jsdom or Testing Library (Next's guide installs them for component tests; pages are covered by Playwright). No `vite-tsconfig-paths`: Vite 8 resolves `@/…` itself with `resolve.tsconfigPaths: true`. A flipped expectation fails as it should.
+  - [x] 11b. Playwright 1.66.0: `playwright.config.ts`, `e2e/test-env.ts`, `e2e/global-setup.ts`, `e2e/auth.spec.ts` (sign up → username → sign out → sign in; wrong password; `/profile` needs a session)
+  - Note: the web server is a production build (`pnpm build && pnpm start -p 3100`) with `MONGODB_URI` → `photomorph_test` and `BETTER_AUTH_URL` → `:3100`; the secret still comes from `.env.local`. Global setup drops `photomorph_test` (refuses any other name) and runs `pnpm db:setup`. One worker. It runs next to `pnpm dev`: Next 16 keeps dev output in `.next/dev`, so the planned `NEXT_DIST_DIR=.next-e2e` wasn't needed.
+  - Gotcha: Playwright 1.66 needs Chromium build 1259; an older cached build gives "Executable doesn't exist": `pnpm exec playwright install chromium` (~600 MB in `~/Library/Caches/ms-playwright`). Locators use labels and roles; `getByLabel("Password", { exact: true })` because the eye button is "Show password".
 - [ ] 12. **CI:** GitHub Actions (lint, typecheck, unit, e2e with a Mongo service), `main` ruleset
 - [-] 13. ~~**First deploy**~~: moved to Phase 7 (decision 0005, 2026-12-13): the UI is redesigned before production goes live.
 - [ ] 14. **Phase review:** CLAUDE.md and PROGRESS updated, tag `v0.1.0`

@@ -65,6 +65,8 @@ Filled in as Phase 1 adds them. Run from the repo root.
 - `pnpm lint`: Biome lint + format check + import sorting over the whole repo (Markdown included), without changing files (what CI runs).
 - `pnpm lint:fix`: the same, and applies safe fixes and formatting. `pnpm format`: formatting only.
 - `pnpm typecheck`: `next typegen && tsc --noEmit`.
+- `pnpm test`: Vitest unit tests (`*.test.ts` next to the code); `pnpm test:watch` reruns on save.
+- `pnpm test:e2e`: Playwright. Drops and sets up `photomorph_test`, builds the app and serves it on port 3100 (fine next to `pnpm dev`), then runs `e2e/*.spec.ts` in Chromium. Needs Docker MongoDB up. `--headed` shows the browser; `pnpm exec playwright test --ui` steps through. After a Playwright upgrade: `pnpm exec playwright install chromium`.
 - `pnpm dlx shadcn@<version> add <component>`: add a shadcn component, then run `pnpm lint:fix` (shadcn's own style fails `pnpm lint` until Biome reformats it).
 
 Web app settings: `.env.local`, copied from `.env.example` (`MONGODB_URI`, `BETTER_AUTH_SECRET` from `openssl rand -base64 32`, `BETTER_AUTH_URL=http://localhost:3000`); restart `pnpm dev` after changing it. `pnpm build` needs them too (the Zod check runs while Next collects page data), though it never connects.

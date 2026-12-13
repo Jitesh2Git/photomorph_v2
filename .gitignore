@@ -1,7 +1,7 @@
 # dependencies
 node_modules/
 
-# Next.js build output (.next-e2e and .next-scratch are the test and scratch builds)
+# Next.js build output (`next dev` uses .next/dev; .next-* folders are scratch builds)
 .next/
 .next-*/
 out/
