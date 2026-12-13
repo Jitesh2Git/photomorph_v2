@@ -16,7 +16,11 @@ Plan: `docs/plans/phase-1.md`.
   - Note: pnpm 12.29.0 pinned with `corepack use pnpm@12.29.0` (writes `packageManager` and installs). `@types/node` bumped from `^20` to `^24` to match `.nvmrc`. `pnpm-workspace.yaml` (from create-next-app) lists `sharp` and `unrs-resolver` under `ignoredBuiltDependencies`; pnpm 12 accepts it.
   - Note: `AGENTS.md` is Next.js's own agent guide; `next dev` rewrites its managed blocks, so it's committed as is. It only ever touches `AGENTS.md`, never `CLAUDE.md`.
   - Gotcha: create-next-app refuses a folder that has `CLAUDE.md` or `README.md` ("contains files that could conflict"), and it overwrites `.gitignore`. Moved all three to `/tmp/pm-hold` and back around the scaffold.
-- [ ] 2. **Biome:** config, `lint` / `lint:fix` / `format` / `typecheck` scripts, editor settings
+- [x] 2. **Biome:** config, `lint` / `lint:fix` / `format` / `typecheck` scripts, editor settings
+  - Note: Biome 2.6.10, pinned exactly (`-E`). 2.6.11 was under a day old, so pnpm's release-age guard picked 2.6.10. `biome.json`: recommended preset plus the `next` and `react` domains, import sorting, 2 spaces, 100 columns, double quotes, semicolons, Tailwind directives in CSS, Git ignore file respected, `public` and `.claude` excluded. `$schema` points to `node_modules`, so it follows the installed version.
+  - Note: `typecheck` is `next typegen && tsc --noEmit`, because a clean checkout (CI) has no generated route types like `LayoutProps` yet.
+  - Note: `.vscode/settings.json` formats with Biome on save (Markdown too); `.vscode/extensions.json` recommends the Biome extension.
+  - Gotcha: Biome formats Markdown, so the first `lint:fix` re-aligned the tables in `docs/LOCKED.md` and `docs/plans/phase-1.md`, and joined the `<html>` tag in `app/layout.tsx` onto one line. Whitespace only. Run `pnpm lint:fix` after editing docs by hand.
 - [ ] 3. **UI shell:** shadcn/ui, base layout and header, light/dark toggle
 - [ ] 4. **Docker MongoDB:** `compose.yaml` with `mongodb/mongodb-atlas-local`, healthcheck, `docker:*` scripts
 - [ ] 5. **Database connection:** Zod-checked env, cached Mongoose connection, Mongoose 8 or 9 decided
