@@ -1,0 +1,59 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+PhotoMorph is an AI image editor that runs on credits. Users can:
+
+- upload images to a private library (albums, tags, favourites),
+- edit them with basic edits and Cloudinary AI transforms (restore, fill, remove, recolor, background remove/replace, upscale, object replace), with a version history,
+- save chains of steps as recipes and run them on up to 10 images,
+- buy credit packs with Stripe in test mode,
+- share images (private, unlisted, public) on a community page.
+
+It's a from-scratch rebuild of PhotoMorph v1, which had serious security holes; see `docs/decisions/0001-rebuild.md`. **The budget is $0, permanently:** no service may ever bill, and every free limit has a hard stop in the app.
+
+**Source of truth:** `docs/LOCKED.md` holds the stack, free limits, credits, features, security rules and environments. `docs/diagrams.md` holds the architecture diagrams. `docs/plans/phase-N.md` holds the detailed plan for the current phase (design, step table); `docs/PROGRESS.md` tracks the steps. Never change a locked decision silently. Propose it, and once agreed, add a note in `docs/decisions/` and update `LOCKED.md`.
+
+## Working mode: LEARNING MODE (read this first)
+
+The user is building this **by hand to learn**. Unless the user explicitly says "you do it" (or similar) for a specific step:
+
+1. **Explain the next step:** what it is, why it matters, and the exact command or code to write. Keep it short. Check current docs, `npm view` or `--help` for flags and versions rather than assuming them, because tools change. Put "📍 where to run it" above every block of commands (the repo root by default: this is a single app, so there's no `--filter`). Give config and source files whole, ready to paste, rather than placeholders or fragments to merge. Explanations go in the chat, never in a separate guide file.
+2. **Wait** for the user to run it or write it themselves.
+3. **Verify:** read the files they created and run read-only checks (`git status`, `cat`, `pnpm typecheck`, `pnpm lint`, `docker compose ps`, curl a local URL, and so on). Report clearly whether it passed.
+4. **If something is wrong:** explain the problem and the fix, and let the user apply it. Only make the change yourself if they ask.
+5. **When it passes:** tick the step in `docs/PROGRESS.md` (with Note:/Gotcha: lines), then give the commit message, PR title and full PR description (What / Changes / How to test / Checklist) for the user to commit, push and open the PR. Then explain the next step.
+
+**Don't** install packages, scaffold, write app code or commit unless asked. Updating `docs/PROGRESS.md`, `CLAUDE.md` and drafting decision notes the user agrees to is fine, and expected without being asked.
+
+When the user says "you do it", do that step fully, then go back to learning mode. When the user says "merged", run `git switch main && git pull` yourself and check the merge commit is there.
+
+Project skills for this loop (`.claude/skills/`, excluded from Biome so it can't reformat their frontmatter): `step-scratch` (build and test the next step in a throwaway copy with its own MongoDB container, before explaining it) and `step-verify` (verify the user's work, run `.claude/skills/step-verify/check.sh [--e2e]`, tick PROGRESS.md, give the commit, PR title and full PR description).
+
+## Machine (as of 2026-12-13)
+
+- Installed: Node 24.21 LTS (nvm; other versions are installed too, so check `node -v` and run `nvm use` against `.nvmrc`), pnpm 12.18.0 via corepack (pinned by `packageManager` in `package.json`), Docker 29.10 (Docker Desktop must be running for Compose).
+- pnpm refuses package versions published less than a day ago (its supply-chain protection), so a fresh release installs the next day; don't add `minimumReleaseAgeExclude` entries just to update sooner.
+- Not installed: GitHub CLI (`gh`). The user creates repos and PRs on github.com. No SSH key: `origin` is HTTPS with the keychain credential.
+
+## Conventions
+
+- **Repo layout:** one Next.js app at the repo root (no monorepo): `app/`, `components/` (`ui/` = shadcn), `lib/`, `models/`, `scripts/`, `e2e/`, `compose.yaml`, `docs/`. See `docs/plans/phase-1.md`.
+- **Commits:** conventional commits (`feat:`, `fix:`, `chore:`, `docs:`, `test:`, `ci:`), one small commit per step. **No attribution or co-author lines** in commits or PR descriptions (the user's standing choice).
+- **Branches:** never commit to `main` directly (merging to `main` deploys to production). One branch per step, named `<type>/<short-name>`. Push it, open a PR on github.com with a conventional-commit title and a Markdown description (What / Changes / How to test / Checklist), merge with "Create a merge commit". Branches are kept, locally and on GitHub. Release tags (`v0.1.0`, …) are annotated and pushed after the phase's last PR is merged.
+- **React components:** arrow functions with a default export at the bottom (`const ModeToggle = () => { ... };` then `export default ModeToggle;`). Pages and layouts follow the same style. Exception: shadcn-generated files in `components/ui/` keep shadcn's own style.
+- **Security (LOCKED.md "Security rules"):** the acting user's id always comes from the session; prices, costs and credit amounts from server tables; every action checks ownership; credits change only in server code (sign-up bonus, verified webhook, successful transform, admin CLI); transform URLs are built and signed on the server.
+- **Database:** collections are plural snake_case (`users`, `credit_ledger`), fields camelCase. Every collection's rules (validator, indexes) come from a numbered step in `scripts/db-setup/`; never edit an applied step, add a new one.
+- **Secrets:** never commit `.env*` files. Only `.env.example` with placeholder values is committed.
+- **Environments:** exactly two, local (Docker MongoDB on the Mac) and prod (Vercel + Atlas M0). They never share data or secrets. Tests use `photomorph_test`.
+- **Free limits:** every free limit (Cloudinary, Atlas, Arcjet, Vercel) has a hard stop in the app before it's reached (LOCKED.md).
+- **Bugs and ideas:** tracked as GitHub Issues. Progress is tracked in `docs/PROGRESS.md`.
+
+## Commands
+
+Filled in as Phase 1 adds them. Run from the repo root.
+
+- `pnpm install`: install dependencies (never use npm).
+- `pnpm dev`: the dev server on http://localhost:3000.

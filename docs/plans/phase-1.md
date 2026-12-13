@@ -1,0 +1,97 @@
+# Phase 1 plan: Foundation and first deploy
+
+Planned 2026-12-13, when the plan was locked. Checklist and progress: `docs/PROGRESS.md`. Decisions: `docs/decisions/0001`–`0003`.
+
+## Goal
+
+A Next.js 16 app at the repo root where anyone can sign up with email and password, sign in, and edit their profile, running locally against Docker MongoDB **and** in production on Vercel + Atlas M0. Biome, Vitest, Playwright and GitHub Actions guard every PR, and `main` is protected.
+
+**Done when:** `pnpm docker:up` + `pnpm dev` gives working sign-up, sign-in, sign-out and profile pages; the same works on the production URL; CI is green on a PR; `main` only changes through PRs; tag `v0.1.0`.
+
+## Scope
+
+- **In:** the app skeleton, light/dark, MongoDB (local and Atlas), the setup script, Better Auth email + password, profile (name, username, change password, delete account), Arcjet on the auth routes, tests, CI, first production deploy.
+- **Out:** anything with images (Phase 2: the avatar upload and deleting Cloudinary assets with the account wait for Cloudinary), credits and the 15 free credits (Phase 4 adds the `credits` field, the ledger and the sign-up bonus), Stripe, sharing.
+
+## How each step is run
+
+Learning mode (CLAUDE.md): Claude builds and tests the step in a scratch copy first (`step-scratch`), explains it with whole files and "📍 where to run it", the user types it, Claude verifies (`step-verify`). One branch and one PR per step from step 1 on, merged with a merge commit. Versions are checked with `npm view` at the time of the step (pnpm refuses releases younger than a day).
+
+## Design
+
+### Repo layout (single app, decision in LOCKED.md)
+
+```
+app/            routes: (auth)/sign-in, (auth)/sign-up, profile, api/auth/[...all]
+components/     our components (arrow functions, default export); ui/ = shadcn's own style
+lib/            env.ts (Zod-checked env), db.ts (Mongoose connection), auth.ts, auth-client.ts, arcjet.ts
+models/         Mongoose schemas (from Phase 2 on; Phase 1 only has Better Auth's collections)
+scripts/        db-setup.ts + db-setup/NNN-name.ts (versioned setup steps)
+e2e/            Playwright specs
+compose.yaml    mongodb-atlas-local for development
+```
+
+### MongoDB connection (`lib/db.ts`)
+
+- One `MongoClient` / Mongoose connection cached on `globalThis`, so Next's hot reload and Vercel's warm functions reuse it (Atlas M0 allows 500 connections). Small pool (`maxPoolSize` around 10).
+- Better Auth gets the **same** client (`mongoose.connection.getClient()`), so its adapter can run transactions. Mongoose 9 (current) uses the `mongodb` 7.9 driver and Better Auth accepts `^6 || ^7`, so one driver serves both. Step 5 decides Mongoose 8 vs 9 (LOCKED.md says 8).
+- Local URI: `mongodb://127.0.0.1:27017/photomorph?directConnection=true`. Tests: the same with `photomorph_test`.
+
+### Setup script (`pnpm db:setup`, the "migrations")
+
+- `scripts/db-setup.ts` runs every file in `scripts/db-setup/` in order (`001-auth.ts`, `002-…`), each exporting `version`, `name` and `up(db)`. Applied versions go into `schema_versions`; a step runs once. Node 24 runs the TypeScript directly (no build).
+- Each `up` uses `createCollection` / `collMod` with a `$jsonSchema` validator (`validationLevel: "strict"`, `validationAction: "error"`) and `createIndexes`. A step never edits an older one; a change is a new step (same rule as SQL migrations).
+- Phase 1 step `001-auth`: validators for `users`, `sessions`, `accounts`, `verifications` matching Better Auth's fields (checked against the adapter's real documents in scratch), unique `users.email`, unique partial `users.username`, unique `sessions.token`, TTL on `sessions.expiresAt` and `verifications.expiresAt` (`expireAfterSeconds: 0`).
+- Refuses to run against a database name that isn't expected for the environment (`photomorph`, `photomorph_test`, or the prod name set in the GitHub secret).
+- Runs: by hand locally, in CI against the test database before e2e, and in a CI job on `main` against Atlas (from step 13).
+
+### Better Auth
+
+- `lib/auth.ts`: `mongodbAdapter(db, { client, usePlural: true })`, `emailAndPassword: { enabled: true }` (min length 8, no email verification: no email service), `nextCookies()` plugin so server actions can set cookies. Route handler `app/api/auth/[...all]/route.ts`.
+- **Username:** Better Auth's `username` plugin (normalised, unique) is checked in step 9 against our own field; whichever is simpler wins.
+- **Profile page** (`/profile`, signed-in only): name, username, change password (with "sign out other devices"), delete account (`deleteUser`, asks for the password). Avatar: initials for now; upload in Phase 2.
+- `proxy.ts` (Next 16's middleware) sends signed-out visitors away from `/profile` and signed-in ones away from `/sign-in` / `/sign-up`; pages still check the session themselves.
+
+### Arcjet (step 10)
+
+- `lib/arcjet.ts`: one client with **Shield** (`mode: "LIVE"`).
+- The auth route wraps Better Auth's POST handler: for `/sign-up/email` and `/sign-in/email`, a sliding-window rate limit per IP (for example 5 per 10 minutes) and `detectBot` (deny automated clients, allow none). Other auth calls (get-session) skip Arcjet, to save the 10,000 monthly requests.
+- Fail-open: if `decision.isErrored()`, log and continue.
+- E2E and CI: `ARCJET_KEY` is a local key with the mode set to `DRY_RUN` through an env flag, so tests never get blocked or spend requests. Arcjet's free plan and keys per environment are checked at the step.
+
+### Tests
+
+- Vitest: unit tests next to the code (`*.test.ts`), first ones for the Zod schemas (sign-up, username).
+- Playwright: `e2e/auth.spec.ts` signs up, signs out, signs in, changes the username. `pnpm test:e2e` drops and re-runs `db:setup` on `photomorph_test`, then starts its own server on port 3100 (`NEXT_DIST_DIR=.next-e2e`), so it runs next to `pnpm dev`.
+
+### CI (step 12)
+
+- `.github/workflows/ci.yml` on PRs and pushes to `main`: install (frozen lockfile), `pnpm lint`, `pnpm typecheck`, `pnpm test`, then e2e with `mongodb/mongodb-atlas-local` as a service container and a production build. CI-only values for the throwaway database; no real secrets.
+- Repository ruleset `main`: PR required, the CI check required, no force pushes or deletion, merge commits only.
+
+### Production (step 13)
+
+- **Atlas M0:** the user creates the free cluster (no card needed), a database user with access to `photomorph` only, network access `0.0.0.0/0` (Vercel and GitHub runners have no fixed IPs; the strong password is the guard).
+- **Vercel Hobby:** import the GitHub repo, production branch `main`, env vars (`MONGODB_URI`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `ARCJET_KEY` prod key). Preview deployments turned off (they would need a database; two environments only).
+- **Setup on prod:** a CI job on pushes to `main` runs `pnpm db:setup` with the Atlas URI from GitHub Secrets.
+- Smoke check: sign up on the production URL.
+
+## Steps
+
+| #   | Branch                 | What                                                                                                                  | Checked by                                                    |
+| --- | ---------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| 0   | `main`                 | Docs, `.gitignore`, first commit and push (Claude)                                                                    | `git log`, GitHub shows the docs                              |
+| 1   | `chore/next-app`       | create-next-app at the root (TypeScript, App Router, Tailwind, no ESLint, pnpm), `.nvmrc`, `packageManager`          | `pnpm dev` shows the starter page, `pnpm build` passes        |
+| 2   | `chore/biome`          | Biome config, `lint` / `lint:fix` / `format` / `typecheck` scripts, `.vscode/settings.json`                           | `pnpm lint`, `pnpm typecheck`                                 |
+| 3   | `feat/ui-shell`        | shadcn init, base layout with header, light/dark toggle (next-themes)                                                 | Toggle works, no hydration warning, lint passes               |
+| 4   | `chore/docker-mongo`   | `compose.yaml` with `mongodb/mongodb-atlas-local` (pinned tag, volume, healthcheck, `127.0.0.1` only), docker scripts | `pnpm docker:up` healthy, `mongosh` ping                      |
+| 5   | `feat/db`              | `lib/env.ts` (Zod), `lib/db.ts` cached connection, Mongoose 8 or 9 decided, `.env.example`                            | A health route reads from Mongo                               |
+| 6   | `feat/db-setup`        | `pnpm db:setup` runner + `001-auth` validators and indexes, `schema_versions`                                         | Re-run is a no-op; a bad insert is rejected by the validator  |
+| 7   | `feat/auth`            | Better Auth with the MongoDB adapter, route handler, auth client, `BETTER_AUTH_*` env                                 | `/api/auth/ok`, a sign-up with curl writes `users`            |
+| 8   | `feat/auth-pages`      | Sign-up and sign-in pages (react-hook-form + Zod), `proxy.ts`, header user menu, sign out                             | Sign up, sign out, sign in in the browser                     |
+| 9   | `feat/profile`         | `/profile`: name, username, change password, delete account                                                           | Each action in the browser; username clash shows an error     |
+| 10  | `feat/arcjet`          | Arcjet Shield + rate limit + bots on sign-up and sign-in, fail-open, dry run in tests                                 | Sixth quick sign-in attempt gets 429; Arcjet dashboard shows it |
+| 11  | `test/vitest-playwright` | Vitest unit tests, Playwright smoke test on `photomorph_test`, `pnpm test` / `pnpm test:e2e`                       | Both pass; a flipped expectation fails                        |
+| 12  | `ci/github-actions`    | CI workflow with the Mongo service, then the `main` ruleset                                                           | Green run on the PR; a direct push to `main` is refused       |
+| 13  | `chore/deploy`         | Atlas M0, Vercel project, prod env, `db:setup` job on `main`, first deploy                                            | Sign up on the production URL                                 |
+| 14  | `chore/phase-1-review` | CLAUDE.md commands and conventions, PROGRESS notes, tag `v0.1.0`                                                      | Tag pushed on the merge commit                                |

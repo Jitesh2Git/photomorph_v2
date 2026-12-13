@@ -1,0 +1,47 @@
+# Progress
+
+Tick a step only after Claude has verified it. Add a note under a step for anything surprising (a bug, a workaround, a version quirk).
+
+## Phase 1: Foundation and first deploy
+
+Plan: `docs/plans/phase-1.md`.
+
+**Done when:** `pnpm docker:up` + `pnpm dev` gives working sign-up, sign-in, sign-out and profile pages; the same works on the production URL; CI is green on a PR; `main` only changes through PRs.
+
+- [x] 0. **Docs and repo:** `docs/` (LOCKED, decisions 0001–0003, diagrams, phase 1 plan, this file), `CLAUDE.md`, step skills, `README.md`, `.gitignore`; `git init`, first commit on `main`, pushed to `Jitesh2Git/photomorph_v2`
+  - Note: done by Claude on 2026-12-13, as the user asked. No SSH key on this Mac, so `origin` uses HTTPS (`https://github.com/Jitesh2Git/photomorph_v2.git`) with the keychain credential.
+  - Note: versions on 2026-12-13: Next 16.5.1, React 19.3.1, Better Auth 1.7.30 (MongoDB adapter is `better-auth/adapters/mongodb`), Mongoose 9.13.4 (8.24.13 still maintained), `mongodb` driver 7.10, Biome 2.6.11, Vitest 5.1.2, Playwright 1.66.0, shadcn 4.24.1, Tailwind 4.3.5, Zod 4.6.7, `@arcjet/next` 1.17.0, TypeScript 7.0.2, pnpm 12.29.0 (12.18.0 installed). `mongodb/mongodb-atlas-local` tags: `9.0.9` and `7.0.8`.
+- [ ] 1. **Next.js app:** create-next-app at the root (TypeScript, App Router, Tailwind, no ESLint, pnpm), `.nvmrc` (24), `packageManager`; `pnpm dev` and `pnpm build` work
+- [ ] 2. **Biome:** config, `lint` / `lint:fix` / `format` / `typecheck` scripts, editor settings
+- [ ] 3. **UI shell:** shadcn/ui, base layout and header, light/dark toggle
+- [ ] 4. **Docker MongoDB:** `compose.yaml` with `mongodb/mongodb-atlas-local`, healthcheck, `docker:*` scripts
+- [ ] 5. **Database connection:** Zod-checked env, cached Mongoose connection, Mongoose 8 or 9 decided
+- [ ] 6. **Setup script:** `pnpm db:setup` with versioned steps, `$jsonSchema` validators and indexes for Better Auth's collections
+- [ ] 7. **Better Auth:** MongoDB adapter, route handler, auth client, email + password
+- [ ] 8. **Auth pages:** sign-up, sign-in, sign-out, `proxy.ts`, header user menu
+- [ ] 9. **Profile:** name, username, change password, delete account
+- [ ] 10. **Arcjet:** Shield, rate limit and bot detection on sign-up and sign-in, fail-open
+- [ ] 11. **Tests:** Vitest unit tests, Playwright smoke test on `photomorph_test`
+- [ ] 12. **CI:** GitHub Actions (lint, typecheck, unit, e2e with a Mongo service), `main` ruleset
+- [ ] 13. **First deploy:** Atlas M0, Vercel Hobby, prod secrets, `db:setup` on `main`, sign-up works in production
+- [ ] 14. **Phase review:** CLAUDE.md and PROGRESS updated, tag `v0.1.0`
+
+## Phase 2: Library and upload
+
+Planned in `docs/plans/phase-2.md` when Phase 1 ends. Rough scope (LOCKED.md): signed uploads (drag and drop, picker, paste, URL import), 10 MB and format checks, private by default, grid with filters, albums, tags, favourites, multi-select delete and ZIP download, avatar upload, Cloudinary usage hard stop.
+
+## Phase 3: Editor, transforms and versions
+
+Rough scope: before/after slider, embedded versions and timeline, chaining, basic edits and filters, AI transforms through signed server-built URLs, export.
+
+## Phase 4: Credits and Stripe
+
+Rough scope: credits field and `credit_ledger`, 15 free credits at sign-up, charge only on success, Stripe test packs and webhook, credit history page.
+
+## Phase 5: Sharing and community
+
+Rough scope: private / unlisted / public, share links, community page with search, likes, `/u/<username>`, "use this recipe".
+
+## Phase 6: Extras
+
+Rough scope: recipes, batch (up to 10), dashboard, admin CLI, polish.

@@ -1,0 +1,30 @@
+# dependencies
+node_modules/
+
+# Next.js build output (.next-e2e and .next-scratch are the test and scratch builds)
+.next/
+.next-*/
+out/
+build/
+next-env.d.ts
+*.tsbuildinfo
+
+# Vercel
+.vercel/
+
+# tests
+coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# env files: never commit secrets, only the example
+.env*
+!.env.example
+
+# logs and OS junk
+*.log
+.DS_Store
+
+# Claude Code: local-only settings
+.claude/settings.local.json
