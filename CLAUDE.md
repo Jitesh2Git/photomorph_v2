@@ -44,6 +44,7 @@ Project skills for this loop (`.claude/skills/`, excluded from Biome so it can't
 - **Commits:** conventional commits (`feat:`, `fix:`, `chore:`, `docs:`, `test:`, `ci:`), one small commit per step. **No attribution or co-author lines** in commits or PR descriptions (the user's standing choice).
 - **Branches:** never commit to `main` directly (merging to `main` deploys to production). One branch per step, named `<type>/<short-name>`. Push it, open a PR on github.com with a conventional-commit title and a Markdown description (What / Changes / How to test / Checklist), merge with "Create a merge commit". Branches are kept, locally and on GitHub. Release tags (`v0.1.0`, …) are annotated and pushed after the phase's last PR is merged.
 - **React components:** arrow functions with a default export at the bottom (`const ModeToggle = () => { ... };` then `export default ModeToggle;`). Pages and layouts follow the same style. Exception: shadcn-generated files in `components/ui/` keep shadcn's own style.
+- **Look:** light and dark only, through next-themes (`dark` class on `<html>`). Colours come from shadcn's tokens (`bg-background`, `text-muted-foreground`, `bg-primary`, …), never literal colours, so both modes work. Headings use `font-heading`.
 - **Security (LOCKED.md "Security rules"):** the acting user's id always comes from the session; prices, costs and credit amounts from server tables; every action checks ownership; credits change only in server code (sign-up bonus, verified webhook, successful transform, admin CLI); transform URLs are built and signed on the server.
 - **Database:** collections are plural snake_case (`users`, `credit_ledger`), fields camelCase. Every collection's rules (validator, indexes) come from a numbered step in `scripts/db-setup/`; never edit an applied step, add a new one.
 - **Secrets:** never commit `.env*` files. Only `.env.example` with placeholder values is committed.
@@ -61,5 +62,6 @@ Filled in as Phase 1 adds them. Run from the repo root.
 - `pnpm lint`: Biome lint + format check + import sorting over the whole repo (Markdown included), without changing files (what CI runs).
 - `pnpm lint:fix`: the same, and applies safe fixes and formatting. `pnpm format`: formatting only.
 - `pnpm typecheck`: `next typegen && tsc --noEmit`.
+- `pnpm dlx shadcn@<version> add <component>`: add a shadcn component, then run `pnpm lint:fix` (shadcn's own style fails `pnpm lint` until Biome reformats it).
 
 Next.js 16.5 docs ship inside the package: `AGENTS.md` (kept up to date by `next dev`) points to `node_modules/next/dist/docs/`. Read the relevant guide there before writing Next.js code, since APIs changed in 16.x.
