@@ -1,4 +1,5 @@
 import "server-only";
+import { attachDatabasePool } from "@vercel/functions";
 import { MongoClient } from "mongodb";
 import mongoose from "mongoose";
 import { env } from "@/lib/env";
@@ -11,8 +12,12 @@ const globalForDb = globalThis as typeof globalThis & { mongoClient?: Promise<Mo
 const connect = async () => {
   const client = new MongoClient(env.MONGODB_URI, {
     maxPoolSize: 10, // Atlas M0 allows 500 connections across all server instances
+    maxIdleTimeMS: 5000, // close idle connections soon, so paused instances don't hold them
     serverSelectionTimeoutMS: 5000,
   });
+  // On Vercel, keeps a function alive just long enough to close idle
+  // connections before it's suspended. Does nothing anywhere else.
+  attachDatabasePool(client);
   await client.connect();
   // Mongoose needs a connected client; attach it once.
   if (mongoose.connection.readyState === 0) {

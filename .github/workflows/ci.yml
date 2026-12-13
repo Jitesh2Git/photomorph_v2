@@ -13,7 +13,8 @@ permissions:
 # A new push to the same branch cancels the run still going for the old one.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cancel a run on main: it may be setting up the production database.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   checks:
@@ -68,3 +69,23 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
+
+  # After a merge to main: apply new setup steps (validators, indexes) to the
+  # production database on Atlas. Vercel deploys the app on its own.
+  db-setup-prod:
+    name: Production database setup
+    needs: checks
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:setup
+        env:
+          MONGODB_URI: ${{ secrets.PROD_MONGODB_URI }}

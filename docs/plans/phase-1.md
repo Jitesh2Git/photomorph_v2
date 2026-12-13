@@ -73,7 +73,8 @@ compose.yaml    mongodb-atlas-local for development
 
 - **Atlas M0:** the user creates the free cluster (no card needed), a database user with access to `photomorph` only, network access `0.0.0.0/0` (Vercel and GitHub runners have no fixed IPs; the strong password is the guard).
 - **Vercel Hobby:** import the GitHub repo, production branch `main`, env vars (`MONGODB_URI`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`). Preview deployments turned off (they would need a database; two environments only).
-- **Setup on prod:** a CI job on pushes to `main` runs `pnpm db:setup` with the Atlas URI from GitHub Secrets.
+- **Setup on prod:** CI job `db-setup-prod` runs `pnpm db:setup` after `checks` on pushes to `main`, with the Atlas URI from the repository secret `PROD_MONGODB_URI`. The Atlas user has `readWrite` + `dbAdmin` on `photomorph` (`collMod` needs `dbAdmin`).
+- **Vercel config in the repo:** `vercel.json` (region `iad1`, next to Atlas us-east-1; only `main` deploys), `engines.node: "24.x"`, `attachDatabasePool` from `@vercel/functions` in `lib/db.ts`; `ENABLE_EXPERIMENTAL_COREPACK=1` in the Vercel project so it uses our pnpm version.
 - Smoke check: sign up on the production URL.
 
 ## Steps
