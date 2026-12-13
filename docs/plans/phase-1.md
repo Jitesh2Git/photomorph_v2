@@ -1,16 +1,16 @@
-# Phase 1 plan: Foundation
+# Phase 1 plan: Foundation and first deploy
 
 Planned 2026-12-13, when the plan was locked. Checklist and progress: `docs/PROGRESS.md`. Decisions: `docs/decisions/0001`–`0003`.
 
 ## Goal
 
-A Next.js 16 app at the repo root where anyone can sign up with email and password, sign in, and edit their profile, running locally against Docker MongoDB. Biome, Vitest, Playwright and GitHub Actions guard every PR, and `main` is protected. The first production deploy moved to Phase 7 (decision 0005).
+A Next.js 16 app at the repo root where anyone can sign up with email and password, sign in, and edit their profile, running locally against Docker MongoDB **and** in production on Vercel + Atlas M0. Biome, Vitest, Playwright and GitHub Actions guard every PR, and `main` is protected. The look stays plain until Phase 7 (decisions 0005, 0007).
 
-**Done when:** `pnpm docker:up` + `pnpm dev` gives working sign-up, sign-in, sign-out and profile pages; CI is green on a PR; `main` only changes through PRs; tag `v0.1.0`.
+**Done when:** `pnpm docker:up` + `pnpm dev` gives working sign-up, sign-in, sign-out and profile pages; the same works on the production URL; CI is green on a PR; `main` only changes through PRs; tag `v0.1.0`.
 
 ## Scope
 
-- **In:** the app skeleton, light/dark, MongoDB (local and Atlas), the setup script, Better Auth email + password, profile (name, username, change password, delete account), rate limits on the auth routes (Better Auth, decision 0006), tests, CI.
+- **In:** the app skeleton, light/dark, MongoDB (local and Atlas), the setup script, Better Auth email + password, profile (name, username, change password, delete account), rate limits on the auth routes (Better Auth, decision 0006), tests, CI, first production deploy (decision 0007).
 - **Out:** anything with images (Phase 2: the avatar upload and deleting Cloudinary assets with the account wait for Cloudinary), credits and the 15 free credits (Phase 4 adds the `credits` field, the ledger and the sign-up bonus), Stripe, sharing.
 
 ## How each step is run
@@ -69,7 +69,7 @@ compose.yaml    mongodb-atlas-local for development
 - `.github/workflows/ci.yml` on PRs and pushes to `main`: install (frozen lockfile), `pnpm lint`, `pnpm typecheck`, `pnpm test`, then e2e with `mongodb/mongodb-atlas-local` as a service container and a production build. CI-only values for the throwaway database; no real secrets.
 - Repository ruleset `main`: PR required, the CI check required, no force pushes or deletion, merge commits only.
 
-### Production (moved to Phase 7, decision 0005)
+### Production (step 13, decision 0007)
 
 - **Atlas M0:** the user creates the free cluster (no card needed), a database user with access to `photomorph` only, network access `0.0.0.0/0` (Vercel and GitHub runners have no fixed IPs; the strong password is the guard).
 - **Vercel Hobby:** import the GitHub repo, production branch `main`, env vars (`MONGODB_URI`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`). Preview deployments turned off (they would need a database; two environments only).
@@ -93,5 +93,5 @@ compose.yaml    mongodb-atlas-local for development
 | 10  | `feat/auth-rate-limit`   | Better Auth rate limiter in MongoDB on sign-in, sign-up, change password, delete account                              | Sixth quick sign-in attempt gets 429; a row in `rate_limits` |
 | 11  | `test/vitest-playwright` | Vitest unit tests, Playwright smoke test on `photomorph_test`, `pnpm test` / `pnpm test:e2e`                          | Both pass; a flipped expectation fails                       |
 | 12  | `ci/github-actions`      | CI workflow with the Mongo service, then the `main` ruleset                                                           | Green run on the PR; a direct push to `main` is refused      |
-| 13  | `chore/deploy`           | Moved to Phase 7 (decision 0005): Atlas M0, Vercel, prod env, `db:setup` on `main`                                    | —                                                            |
+| 13  | `chore/deploy`           | Atlas M0, Vercel project, prod env, `db:setup` job on `main`, first deploy                                            | Sign up on the production URL                                |
 | 14  | `chore/phase-1-review`   | CLAUDE.md commands and conventions, PROGRESS notes, tag `v0.1.0`                                                      | Tag pushed on the merge commit                               |

@@ -2,11 +2,11 @@
 
 Tick a step only after Claude has verified it. Add a note under a step for anything surprising (a bug, a workaround, a version quirk).
 
-## Phase 1: Foundation
+## Phase 1: Foundation and first deploy
 
 Plan: `docs/plans/phase-1.md`.
 
-**Done when:** `pnpm docker:up` + `pnpm dev` gives working sign-up, sign-in, sign-out and profile pages; CI is green on a PR; `main` only changes through PRs.
+**Done when:** `pnpm docker:up` + `pnpm dev` gives working sign-up, sign-in, sign-out and profile pages; the same works on the production URL; CI is green on a PR; `main` only changes through PRs.
 
 - [x] 0. **Docs and repo:** `docs/` (LOCKED, decisions 0001–0003, diagrams, phase 1 plan, this file), `CLAUDE.md`, step skills, `README.md`, `.gitignore`; `git init`, first commit on `main`, pushed to `Jitesh2Git/photomorph_v2`
   - Note: done by Claude on 2026-12-13, as the user asked. No SSH key on this Mac, so `origin` uses HTTPS (`https://github.com/Jitesh2Git/photomorph_v2.git`) with the keychain credential.
@@ -81,7 +81,7 @@ Plan: `docs/plans/phase-1.md`.
   - Note: the web server is a production build (`pnpm build && pnpm start -p 3100`) with `MONGODB_URI` → `photomorph_test` and `BETTER_AUTH_URL` → `:3100`; the secret still comes from `.env.local`. Global setup drops `photomorph_test` (refuses any other name) and runs `pnpm db:setup`. One worker. It runs next to `pnpm dev`: Next 16 keeps dev output in `.next/dev`, so the planned `NEXT_DIST_DIR=.next-e2e` wasn't needed.
   - Gotcha: Playwright 1.66 needs Chromium build 1259; an older cached build gives "Executable doesn't exist": `pnpm exec playwright install chromium` (~600 MB in `~/Library/Caches/ms-playwright`). Locators use labels and roles; `getByLabel("Password", { exact: true })` because the eye button is "Show password".
 - [ ] 12. **CI:** GitHub Actions (lint, typecheck, unit, e2e with a Mongo service), `main` ruleset
-- [-] 13. ~~**First deploy**~~: moved to Phase 7 (decision 0005, 2026-12-13): the UI is redesigned before production goes live.
+- [ ] 13. **First deploy:** Atlas M0, Vercel Hobby, prod secrets, `db:setup` on `main`, sign-up works in production (moved to Phase 7 by decision 0005, back by decision 0007)
 - [ ] 14. **Phase review:** CLAUDE.md and PROGRESS updated, tag `v0.1.0`
 
 ## Phase 2: Library and upload
@@ -106,4 +106,4 @@ Rough scope: recipes, batch (up to 10), dashboard, admin CLI, polish.
 
 ## Phase 7: Design and launch
 
-Decision 0005. Rough scope: review every page and v1's UI, 2–3 complete design directions as a clickable page, one chosen and locked, the look rebuilt page by page, then the first production deploy (Atlas M0, Vercel Hobby, prod secrets, `db:setup` on `main`, smoke test), tag.
+Decisions 0005 and 0007. Rough scope: review every page and v1's UI, 2–3 complete design directions as a clickable page, one chosen and locked, the look rebuilt page by page (each PR live on production when merged), tag.

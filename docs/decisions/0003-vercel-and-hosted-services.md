@@ -1,6 +1,6 @@
 # 0003: Vercel Hobby and hosted free services
 
-Date: 2026-12-13 · Status: accepted (deploy timing changed by 0005; Arcjet dropped by 0006)
+Date: 2026-12-13 · Status: accepted (deploy timing changed by 0005 and restored by 0007; Arcjet dropped by 0006)
 
 ## Context
 
