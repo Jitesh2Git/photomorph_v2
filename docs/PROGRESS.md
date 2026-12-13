@@ -94,7 +94,9 @@ Plan: `docs/plans/phase-1.md`.
   - Note: live at https://photomorph-v2.vercel.app (Hobby, GitHub app limited to this repo). Env vars: `MONGODB_URI` (Atlas), a new `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL=https://photomorph-v2.vercel.app`, `ENABLE_EXPERIMENTAL_COREPACK=1`. Checked: `/api/health` → database up; `/api/auth/ok`; sign-up, sign-out, sign-in and username in the browser; a foreign Origin gets `INVALID_ORIGIN`; signed-out `/profile` → `/sign-in`; HSTS header; `rate_limits` keys carry the visitor's real IP (Vercel's `x-forwarded-for`), not `no-trusted-ip`.
   - Gotcha: the first sign-up gave `INVALID_ORIGIN`: `BETTER_AUTH_URL` didn't exactly match the production domain. It must be the exact origin (`https`, no trailing `/`, the production domain, not a per-deployment URL), and Vercel only reads env vars at deploy time: change them, then Redeploy. To test it without creating data: a sign-in for a non-existent email from the real Origin returns 401, a wrong origin 403 (sign-up checks the body before the origin, so it can mislead).
   - Gotcha: from now on every merge to `main` deploys to production.
-- [ ] 14. **Phase review:** CLAUDE.md and PROGRESS updated, tag `v0.1.0`
+- [x] 14. **Phase review:** CLAUDE.md and PROGRESS updated, tag `v0.1.0`
+  - Note: Phase 1 done on 2026-12-13. Every "done when" holds: sign-up, sign-in, sign-out and profile work locally and on https://photomorph-v2.vercel.app; CI is green on PRs and runs production setup after merges; `main` only changes through PRs (ruleset). PRs #1–#16.
+  - Note: changes to the plan along the way: Mongoose 9 (0004); Arcjet dropped for Better Auth's MongoDB rate limiter (0006); the first deploy moved to Phase 7 (0005) and back to step 13 (0007), with the redesign still in Phase 7; e2e needed no separate `.next-e2e` folder (Next 16 keeps dev output in `.next/dev`).
 
 ## Phase 2: Library and upload
 
