@@ -13,7 +13,8 @@
     "docker:up": "docker compose up -d --wait",
     "docker:down": "docker compose down",
     "docker:ps": "docker compose ps",
-    "docker:logs": "docker compose logs -f mongo"
+    "docker:logs": "docker compose logs -f mongo",
+    "db:setup": "node scripts/db-setup.mts"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",
