@@ -21,7 +21,12 @@ Plan: `docs/plans/phase-1.md`.
   - Note: `typecheck` is `next typegen && tsc --noEmit`, because a clean checkout (CI) has no generated route types like `LayoutProps` yet.
   - Note: `.vscode/settings.json` formats with Biome on save (Markdown too); `.vscode/extensions.json` recommends the Biome extension.
   - Gotcha: Biome formats Markdown, so the first `lint:fix` re-aligned the tables in `docs/LOCKED.md` and `docs/plans/phase-1.md`, and joined the `<html>` tag in `app/layout.tsx` onto one line. Whitespace only. Run `pnpm lint:fix` after editing docs by hand.
-- [ ] 3. **UI shell:** shadcn/ui, base layout and header, light/dark toggle
+- [x] 3. **UI shell:** shadcn/ui, base layout and header, light/dark toggle
+  - Note: shadcn 4.24.1, `init -t next -b radix -p nova --no-monorepo --no-rtl -y` → style `radix-nova`, neutral base colour, lucide icons. `lib/utils.ts` re-exports `cn` from the `cn` package; `shadcn` is a runtime dependency because `globals.css` imports `shadcn/tailwind.css`. Without `-p`, init stops at an interactive preset prompt.
+  - Note: next-themes 0.4.6 (`attribute="class"`, system default, `disableTransitionOnChange`), `suppressHydrationWarning` on `<html>`. `ModeToggle` swaps the sun/moon icons with CSS (`dark:hidden`), so server and client render the same markup. Checked in the browser: toggles, survives a reload, no console errors.
+  - Note: `components/site-header.tsx` (server) holds the logo link and the toggle; the layout wraps pages in `<main className="flex-1">`. Our components use arrow functions + default exports; `components/ui/` keeps shadcn's style.
+  - Gotcha: shadcn's `globals.css` expects the page font on `--font-sans`; the starter's `--font-geist-sans` silently falls back to the default font. Geist is loaded with `variable: "--font-sans"`.
+  - Gotcha: shadcn writes its own style (no semicolons, unsorted imports, value imports for types), which fails `pnpm lint`. Run `pnpm lint:fix` after every `shadcn init`/`add`. Biome's linter is off for `components/ui/**` (formatting stays on).
 - [ ] 4. **Docker MongoDB:** `compose.yaml` with `mongodb/mongodb-atlas-local`, healthcheck, `docker:*` scripts
 - [ ] 5. **Database connection:** Zod-checked env, cached Mongoose connection, Mongoose 8 or 9 decided
 - [ ] 6. **Setup script:** `pnpm db:setup` with versioned steps, `$jsonSchema` validators and indexes for Better Auth's collections
