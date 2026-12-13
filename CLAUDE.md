@@ -58,5 +58,8 @@ Filled in as Phase 1 adds them. Run from the repo root.
 - `pnpm install`: install dependencies (never use npm).
 - `pnpm dev`: the dev server on http://localhost:3000.
 - `pnpm build`: production build (`pnpm start` serves it).
+- `pnpm lint`: Biome lint + format check + import sorting over the whole repo (Markdown included), without changing files (what CI runs).
+- `pnpm lint:fix`: the same, and applies safe fixes and formatting. `pnpm format`: formatting only.
+- `pnpm typecheck`: `next typegen && tsc --noEmit`.
 
 Next.js 16.5 docs ship inside the package: `AGENTS.md` (kept up to date by `next dev`) points to `node_modules/next/dist/docs/`. Read the relevant guide there before writing Next.js code, since APIs changed in 16.x.
