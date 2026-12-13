@@ -2,11 +2,11 @@
 
 Tick a step only after Claude has verified it. Add a note under a step for anything surprising (a bug, a workaround, a version quirk).
 
-## Phase 1: Foundation
+## Phase 1: Foundation and first deploy
 
 Plan: `docs/plans/phase-1.md`.
 
-**Done when:** `pnpm docker:up` + `pnpm dev` gives working sign-up, sign-in, sign-out and profile pages; CI is green on a PR; `main` only changes through PRs.
+**Done when:** `pnpm docker:up` + `pnpm dev` gives working sign-up, sign-in, sign-out and profile pages; the same works on the production URL; CI is green on a PR; `main` only changes through PRs.
 
 - [x] 0. **Docs and repo:** `docs/` (LOCKED, decisions 0001–0003, diagrams, phase 1 plan, this file), `CLAUDE.md`, step skills, `README.md`, `.gitignore`; `git init`, first commit on `main`, pushed to `Jitesh2Git/photomorph_v2`
   - Note: done by Claude on 2026-12-13, as the user asked. No SSH key on this Mac, so `origin` uses HTTPS (`https://github.com/Jitesh2Git/photomorph_v2.git`) with the keychain credential.
@@ -80,8 +80,12 @@ Plan: `docs/plans/phase-1.md`.
   - [x] 11b. Playwright 1.66.0: `playwright.config.ts`, `e2e/test-env.ts`, `e2e/global-setup.ts`, `e2e/auth.spec.ts` (sign up → username → sign out → sign in; wrong password; `/profile` needs a session)
   - Note: the web server is a production build (`pnpm build && pnpm start -p 3100`) with `MONGODB_URI` → `photomorph_test` and `BETTER_AUTH_URL` → `:3100`; the secret still comes from `.env.local`. Global setup drops `photomorph_test` (refuses any other name) and runs `pnpm db:setup`. One worker. It runs next to `pnpm dev`: Next 16 keeps dev output in `.next/dev`, so the planned `NEXT_DIST_DIR=.next-e2e` wasn't needed.
   - Gotcha: Playwright 1.66 needs Chromium build 1259; an older cached build gives "Executable doesn't exist": `pnpm exec playwright install chromium` (~600 MB in `~/Library/Caches/ms-playwright`). Locators use labels and roles; `getByLabel("Password", { exact: true })` because the eye button is "Show password".
-- [ ] 12. **CI:** GitHub Actions (lint, typecheck, unit, e2e with a Mongo service), `main` ruleset
-- [-] 13. ~~**First deploy**~~: moved to Phase 7 (decision 0005, 2026-12-13): the UI is redesigned before production goes live.
+- [x] 12. **CI:** GitHub Actions (lint, typecheck, unit, e2e with a Mongo service), `main` ruleset
+  - [x] 12a. `.github/workflows/ci.yml`: one job ("Lint, typecheck and tests") on PRs and pushes to `main`: frozen install, lint, typecheck, Vitest, Playwright Chromium, e2e; `mongodb/mongodb-atlas-local:8.0.34` as a service container on 27017 (the default in `e2e/test-env.ts`); CI-only env values, no secrets; Node from `.nvmrc`, pnpm from `packageManager` (`pnpm/action-setup@v6`, `actions/setup-node@v7` with the pnpm cache); read-only permissions; superseded runs cancelled; Playwright report uploaded on failure
+  - Note: the repo is public, so Actions minutes and rulesets are free. Run on PR #13: green in under 2 minutes, e2e included. Built and run by Claude (the user said "you do it").
+  - [x] 12b. Repository ruleset `main` (Settings → Rules → Rulesets): active, no bypass, default branch; restrict deletions, block force pushes, PR required (0 approvals: GitHub never lets you approve your own PR), merge commits only, required check "Lint, typecheck and tests" (GitHub Actions), not "up to date" strict
+  - Gotcha: the required check must match the job's `name:` exactly (without one, it's the job id `checks`); a name that never reports blocks every PR. Read the ruleset back with `curl -s https://api.github.com/repos/Jitesh2Git/photomorph_v2/rules/branches/main` (public repo, no token).
+- [ ] 13. **First deploy:** Atlas M0, Vercel Hobby, prod secrets, `db:setup` on `main`, sign-up works in production (moved to Phase 7 by decision 0005, back by decision 0007)
 - [ ] 14. **Phase review:** CLAUDE.md and PROGRESS updated, tag `v0.1.0`
 
 ## Phase 2: Library and upload
@@ -106,4 +110,4 @@ Rough scope: recipes, batch (up to 10), dashboard, admin CLI, polish.
 
 ## Phase 7: Design and launch
 
-Decision 0005. Rough scope: review every page and v1's UI, 2–3 complete design directions as a clickable page, one chosen and locked, the look rebuilt page by page, then the first production deploy (Atlas M0, Vercel Hobby, prod secrets, `db:setup` on `main`, smoke test), tag.
+Decisions 0005 and 0007. Rough scope: review every page and v1's UI, 2–3 complete design directions as a clickable page, one chosen and locked, the look rebuilt page by page (each PR live on production when merged), tag.

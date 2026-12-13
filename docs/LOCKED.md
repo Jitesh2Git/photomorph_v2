@@ -21,7 +21,7 @@ Locked on 2026-12-13. To change anything here, add a decision note explaining wh
 | Images   | Cloudinary: storage, CDN and AI. Strict transformations (only signed or server-made derived URLs). Signed uploads straight from the browser. No Vercel Blob.                                                                                                                                                                                                                                                              |
 | Payments | Stripe **test mode only**: fake cards, no real money                                                                                                                                                                                                                                                                                                                                                                      |
 | Security | Better Auth's built-in rate limiter (decision 0006): per IP and path, stored in MongoDB (`rate_limits`), on in every environment. Sign-in, sign-up, change password and delete account: 5 per 10 minutes; other auth calls: 100 per 10 seconds. Per-user limits on AI transforms, upload signing, URL import and checkout come from our own code in MongoDB in their phases. No Arcjet. No blocking of disposable emails. |
-| Hosting  | Vercel Hobby (decision 0003). Only `main` deploys to production, from Phase 7 (decision 0005).                                                                                                                                                                                                                                                                                                                            |
+| Hosting  | Vercel Hobby (decision 0003). Only `main` deploys to production, from Phase 1 step 13 (decision 0007).                                                                                                                                                                                                                                                                                                                    |
 | Quality  | Biome, Vitest, Playwright, GitHub Actions                                                                                                                                                                                                                                                                                                                                                                                 |
 | Not now  | Email sending, Google/GitHub login, a theme engine, reporting or bans, collaborative editing                                                                                                                                                                                                                                                                                                                              |
 
@@ -85,17 +85,17 @@ Transformation costs on Cloudinary (in transformations, 1,000 = 1 credit): gener
 
 ## Phases (rough)
 
-1. Foundation (`docs/plans/phase-1.md`)
+1. Foundation and first deploy (`docs/plans/phase-1.md`)
 2. Library and upload
 3. Editor, transforms and versions
 4. Credits and Stripe
 5. Sharing and community
 6. Extras: recipes, batch, dashboard, admin CLI
-7. Design and launch: a real website look for every page (directions shown first, one chosen), then the first production deploy (decision 0005)
+7. Design and launch: a real website look for every page (directions shown first, one chosen), live on production as it's merged (decisions 0005, 0007)
 
 Each phase gets its own plan in `docs/plans/phase-N.md` when the one before it ends, and an annotated tag (`v0.N.0`).
 
-## Look and feel (decision 0005)
+## Look and feel (decisions 0005, 0007)
 
 - **Phases 1–6:** a plain, functional UI on shadcn, light and dark only.
 - **Phase 7:** a real website look designed once every page exists (v1's UI is a source of inspiration), chosen from 2–3 directions, then built page by page. Still light and dark only; no theme engine.
@@ -103,4 +103,4 @@ Each phase gets its own plan in `docs/plans/phase-N.md` when the one before it e
 
 ## Environments
 
-Exactly two: **local** (the Mac: Docker MongoDB, `pnpm dev`) and **prod** (Vercel + Atlas M0, set up in Phase 7, decision 0005). Each has its own database, secrets and service keys (Better Auth secret, and from later phases Cloudinary and Stripe test keys). They never share data or secrets. Only the code and the setup script are shared. E2E tests use a separate `photomorph_test` database. Prod secrets live in Vercel's and GitHub's encrypted settings, never in a file.
+Exactly two: **local** (the Mac: Docker MongoDB, `pnpm dev`) and **prod** (Vercel + Atlas M0, set up in Phase 1 step 13, decision 0007). Each has its own database, secrets and service keys (Better Auth secret, and from later phases Cloudinary and Stripe test keys). They never share data or secrets. Only the code and the setup script are shared. E2E tests use a separate `photomorph_test` database. Prod secrets live in Vercel's and GitHub's encrypted settings, never in a file.

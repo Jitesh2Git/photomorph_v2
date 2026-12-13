@@ -1,0 +1,70 @@
+# Runs on every pull request and on main: the same checks as locally
+# (pnpm lint, typecheck, test, test:e2e). Branch protection requires it.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to the same branch cancels the run still going for the old one.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    # The `main` ruleset requires this check by name: rename both together.
+    name: Lint, typecheck and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    # A throwaway MongoDB like the local one (a replica set, so transactions
+    # work). The image has its own health check; the job waits for it.
+    services:
+      mongo:
+        image: mongodb/mongodb-atlas-local:8.0.34
+        ports:
+          - 27017:27017
+        env:
+          DO_NOT_TRACK: "1"
+
+    # CI-only values for the throwaway database: no real secrets. The e2e
+    # server overrides MONGODB_URI and BETTER_AUTH_URL itself (photomorph_test).
+    env:
+      MONGODB_URI: mongodb://127.0.0.1:27017/photomorph_test?directConnection=true
+      BETTER_AUTH_SECRET: ci-only-secret-for-a-throwaway-database-0123456789
+      BETTER_AUTH_URL: http://localhost:3100
+      NEXT_TELEMETRY_DISABLED: "1"
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # pnpm's version comes from "packageManager" in package.json.
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+
+      - name: Install Chromium for Playwright
+        run: pnpm exec playwright install --with-deps chromium
+
+      - run: pnpm test:e2e
+
+      - name: Upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7

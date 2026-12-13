@@ -1,6 +1,6 @@
 # 0005: Design phase last, then the first production deploy
 
-Date: 2026-12-13 · Status: accepted (changes the deploy timing in 0003)
+Date: 2026-12-13 · Status: accepted (changes the deploy timing in 0003); deploy timing reverted by 0007, the design phase stays
 
 ## Context
 
