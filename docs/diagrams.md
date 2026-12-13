@@ -1,6 +1,6 @@
 # PhotoMorph v2: architecture diagrams
 
-Locked on 2026-12-13 (see `LOCKED.md`). Viewer page with copy buttons: https://claude.ai/artifact/VjLCZW6yu1zNRzEq7WZCsd (private).
+Locked on 2026-12-13, updated for decision 0006 (no Arcjet) (see `LOCKED.md`). Viewer page with copy buttons: https://claude.ai/artifact/VjLCZW6yu1zNRzEq7WZCsd (private).
 
 **Importing into Excalidraw:** More tools → **Mermaid to Excalidraw**. Paste one block at a time, because Excalidraw takes one diagram per paste. Flowcharts, sequence diagrams and class diagrams become editable shapes.
 
@@ -16,7 +16,7 @@ flowchart TB
     h3a["Database (local)"] ~~~ h3b["Docker mongodb-atlas-local, replica set"]
     h4a["Images and AI"] ~~~ h4b["Cloudinary Free: 25 credits / 30 days, strict transformations"]
     h5a["Payments"] ~~~ h5b["Stripe test mode, fake cards"]
-    h6a["Bot and abuse protection"] ~~~ h6b["Arcjet Free: 10,000 requests / month, fail-open"]
+    h6a["Rate limits"] ~~~ h6b["Better Auth limiter, counts in MongoDB; per-user limits in our code"]
     h7a["CI"] ~~~ h7b["GitHub Actions, protected main"]
   end
   subgraph app["Application"]
@@ -46,8 +46,7 @@ flowchart LR
     authApi["/api/auth/*<br/>Better Auth"]
     hook["/api/webhooks/stripe"]
   end
-  arcjet["Arcjet<br/>Shield, rate limits, bots"]
-  atlas[("Atlas M0<br/>users, images, credit_ledger, ...")]
+  atlas[("Atlas M0<br/>users, images, credit_ledger, rate_limits, ...")]
   subgraph cld["Cloudinary"]
     upload["Upload API"]
     cdn["CDN<br/>signed derived URLs"]
@@ -60,10 +59,8 @@ flowchart LR
   user -- "signed upload" --> upload
   user -- "images" --> cdn
   user -- "pay with 4242..." --> stripe
-  next -- "protect" --> arcjet
-  authApi -- "protect" --> arcjet
   next --> atlas
-  authApi --> atlas
+  authApi -- "users, sessions, rate limits" --> atlas
   next -- "sign, transform, verify" --> cld
   next -- "usage for the 80% stop" --> admin
   next -- "create checkout session" --> stripe
@@ -93,7 +90,6 @@ flowchart TB
   subgraph cloudkeys["Hosted services: separate keys per environment"]
     cl["Cloudinary"]
     st["Stripe test"]
-    aj["Arcjet"]
   end
   dev --> dbdev
   e2e --> dbtest
@@ -114,7 +110,7 @@ flowchart LR
   root["photomorph_v2/"]
   root --> app["app/<br/>routes, layouts, api"]
   root --> comp["components/<br/>ui/ = shadcn"]
-  root --> lib["lib/<br/>auth, db, arcjet, env, credits"]
+  root --> lib["lib/<br/>auth, db, env, credits, rate limits"]
   root --> models["models/<br/>Mongoose schemas"]
   root --> scripts["scripts/<br/>db-setup + numbered steps, admin CLI"]
   root --> e2e["e2e/<br/>Playwright"]
@@ -202,6 +198,11 @@ classDiagram
     number usedPercent
     Date checkedAt
   }
+  class rate_limits {
+    string key unique ip_and_path
+    int count
+    number lastRequest
+  }
   class schema_versions {
     int version
     string name
@@ -223,11 +224,11 @@ classDiagram
 
 ```mermaid
 flowchart TB
-  req["Request: server action or route handler"] --> aj{"Arcjet<br/>(protected routes only)"}
-  aj -- "deny" --> r429["429 / 403"]
-  aj -- "allow, or Arcjet down (fail-open)" --> sess{"Session?<br/>user id from the session only"}
+  req["Request: server action or route handler"] --> sess{"Session?<br/>user id from the session only"}
   sess -- "no" --> r401["Sign in"]
-  sess -- "yes" --> zod{"Zod: input valid?"}
+  sess -- "yes" --> rl{"Rate limit in MongoDB<br/>(auth: per IP; costly actions: per user)"}
+  rl -- "too many" --> r429["429: try again later"]
+  rl -- "ok" --> zod{"Zod: input valid?"}
   zod -- "no" --> r400["Field errors"]
   zod -- "yes" --> own{"Owns the image / album / recipe?"}
   own -- "no" --> r404["404 (don't reveal it exists)"]
@@ -242,14 +243,12 @@ flowchart TB
 sequenceDiagram
   actor U as Browser
   participant A as Next.js server action
-  participant J as Arcjet
   participant C as Cloudinary
   participant D as MongoDB
 
   U->>A: requestUploadSignature(fileName, size, type)
-  A->>J: protect (per-user rate limit)
   A->>A: session, size up to 10 MB, JPG/PNG/WebP/HEIC
-  A->>D: app_state: Cloudinary under 80%? Atlas space ok?
+  A->>D: per-user rate limit, Cloudinary under 80%? Atlas space ok?
   A-->>U: signature, timestamp, folder users/userId, public_id
   U->>C: POST file with the signature
   C-->>U: public_id, bytes, format, width, height
@@ -271,12 +270,11 @@ sequenceDiagram
 sequenceDiagram
   actor U as Browser
   participant A as Server action applyTransform
-  participant J as Arcjet
   participant D as MongoDB
   participant C as Cloudinary
 
   U->>A: applyTransform(imageId, op, params)
-  A->>J: protect (per-user rate limit)
+  A->>D: per-user rate limit
   A->>D: load image where ownerId = session user
   A->>A: cost from the server table, chain = last version + new step
   A->>D: credits at least cost? Cloudinary under 80%?
@@ -308,7 +306,7 @@ sequenceDiagram
   participant D as MongoDB
 
   U->>A: createCheckout(packId = "pro")
-  A->>A: session, Arcjet, price and credits from the server table
+  A->>A: session, rate limit, price and credits from the server table
   A->>S: checkout.sessions.create(price, metadata userId + packId)
   S-->>A: session url
   A-->>U: redirect to Stripe
@@ -330,12 +328,11 @@ flowchart LR
   subgraph checks["Checked before expensive work"]
     c1["Cloudinary usage<br/>Admin usage API, cached in app_state"]
     c2["Atlas storage<br/>dbStats, cached"]
-    c3["Per user<br/>credits, Arcjet rate limit"]
+    c3["Per user<br/>credits, rate limits in MongoDB"]
   end
   c1 -- "80% or more" --> stop1["Stop uploads, URL import, AI<br/>banner for everyone"]
   c2 -- "near 512 MB" --> stop2["Stop new images"]
   c3 -- "too low / too fast" --> stop3["Refuse with a clear message"]
-  aj["Arcjet over 10,000 / month"] --> open["Fail-open: auth still works, Arcjet's limit is never billed"]
 ```
 
 ## 11. CI and deploy

@@ -15,6 +15,6 @@ const messages: Record<string, string> = {
 
 export const authErrorMessage = (error: { code?: string; status?: number }) => {
   if (error.code && messages[error.code]) return messages[error.code];
-  if (error.status === 429) return "Too many attempts. Wait a minute and try again.";
+  if (error.status === 429) return "Too many attempts. Try again in a few minutes.";
   return "Something went wrong. Try again.";
 };

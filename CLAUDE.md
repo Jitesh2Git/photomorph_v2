@@ -52,7 +52,7 @@ Project skills for this loop (`.claude/skills/`, excluded from Biome so it can't
 - **Database:** collections are plural snake_case (`users`, `credit_ledger`), fields camelCase. Every collection's rules (validator, indexes) come from a numbered step in `scripts/db-setup/` (`NNN-name.mts`, exporting `step`, added to the `steps` list in `scripts/db-setup.mts`); never edit an applied step, add a new one. Better Auth creates its own indexes on startup (email, token, userId, identifier): never add another index on those fields. Validators allow extra fields, so Better Auth plugins can add some.
 - **Secrets:** never commit `.env*` files. Only `.env.example` with placeholder values is committed.
 - **Environments:** exactly two, local (Docker MongoDB on the Mac) and prod (Vercel + Atlas M0, set up in Phase 7). They never share data or secrets. Tests use `photomorph_test`.
-- **Free limits:** every free limit (Cloudinary, Atlas, Arcjet, Vercel) has a hard stop in the app before it's reached (LOCKED.md).
+- **Free limits:** every free limit (Cloudinary, Atlas, Vercel) has a hard stop in the app before it's reached (LOCKED.md).
 - **Bugs and ideas:** tracked as GitHub Issues. Progress is tracked in `docs/PROGRESS.md`.
 
 ## Commands
@@ -76,6 +76,7 @@ Local MongoDB (Docker Desktop must be running; `compose.yaml`, image `mongodb/mo
 - `pnpm docker:down`: stop and remove the container; data stays in the named volumes (`docker compose down -v` deletes it).
 - `curl http://localhost:3000/api/health`: `{"ok":true,"database":"up"}` when the app can reach MongoDB (503 otherwise).
 - `curl -s http://localhost:3000/api/auth/ok`: Better Auth answers `{"ok":true}`. A sign-up by hand: `curl -s -c /tmp/pm-cookies.txt -H 'Content-Type: application/json' -H 'Origin: http://localhost:3000' -d '{"name":"Test User","email":"test@example.com","password":"correct-horse-1"}' http://localhost:3000/api/auth/sign-up/email` (POSTs need the `Origin` header), then `curl -s -b /tmp/pm-cookies.txt http://localhost:3000/api/auth/get-session`.
+- Locked out by the auth rate limit while testing (5 tries per 10 minutes): `docker compose exec mongo mongosh "mongodb://localhost:27017/photomorph?directConnection=true" --quiet --eval 'db.rate_limits.deleteMany({})'`.
 - `pnpm db:setup`: apply the setup steps (validators, indexes) that haven't run on the database in `MONGODB_URI` yet (`.env.local`, or set it in the shell: `MONGODB_URI=… pnpm db:setup`). Safe to re-run; refuses databases other than `photomorph` and `photomorph_test`.
 - `docker compose exec mongo mongosh "mongodb://localhost:27017/photomorph?directConnection=true"`: a mongosh shell (mongosh isn't installed on the Mac). Every local connection string needs `directConnection=true`.
 
