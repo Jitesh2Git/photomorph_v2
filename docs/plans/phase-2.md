@@ -1,6 +1,6 @@
 # Phase 2 plan: Library and upload
 
-Planned 2026-12-13, after `v0.1.0`. Checklist and progress: `docs/PROGRESS.md`. Locked rules: `docs/LOCKED.md` (limits, security rules, features 1–2). Status: **draft, waiting for the user's review** (two open questions at the end).
+Planned 2026-12-13, after `v0.1.0`. Checklist and progress: `docs/PROGRESS.md`. Locked rules: `docs/LOCKED.md` (limits, security rules, features 1–2). Status: **reviewed**; open questions answered (one Cloudinary account, decision 0008; e2e stubs Cloudinary).
 
 ## Goal
 
@@ -55,7 +55,7 @@ A signed-in user has a private image library: upload images (drag and drop, file
 
 ### Cloudinary access (`lib/cloudinary.ts`, server only)
 
-- **Settings:** `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` in `lib/env.ts` and `.env.example`. The secret never reaches the browser; the cloud name and API key are sent to it with each signature.
+- **Settings:** `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` and `CLOUDINARY_ROOT` (`local` or `prod`, decision 0008) in `lib/env.ts` and `.env.example`. One Cloudinary account, with a separate key pair per environment. The secret never reaches the browser; the cloud name and API key are sent to it with each signature.
 - **One configured `v2` client.** Helpers:
   - `signUpload(params)`;
   - `imageUrl(publicId, transformation)`, which always uses `sign_url: true`;
@@ -64,9 +64,9 @@ A signed-in user has a private image library: upload images (drag and drop, file
   - `deleteUserAssets(userId)`, by prefix;
   - `getUsage()`.
 - **Strict transformations** are on in the Console. All delivery URLs are built and signed on the server (LOCKED security rule), so nobody can invent derived images that spend credits.
-- **Storage layout** (the user picks between two layouts, open question 1):
+- **Storage layout** (decision 0008): `<root>` is `CLOUDINARY_ROOT`, `local` or `prod`.
 
-  `public_id = <env>/users/<userId>/<random id>` and `asset_folder = <env>/users/<userId>`
+  `public_id = <root>/users/<userId>/<random id>` and `asset_folder = <root>/users/<userId>`
 
   The server chooses the `public_id` and signs it. The user id comes from the session, so a user can only ever upload into their own folder.
 
@@ -135,7 +135,7 @@ A signed-in user has a private image library: upload images (drag and drop, file
   - checkbox mode;
   - **delete selected** (at most 100 at once; Cloudinary destroy, then MongoDB);
   - **ZIP selected** (at most 20 images): built **in the browser** with `client-zip` from signed original URLs, because Cloudinary's Free plan blocks archive delivery.
-- **Avatar:** the profile page uploads to `<env>/users/<userId>/avatar`, overwriting the old one, through the same signed flow. `users.image` is set on the server after the check.
+- **Avatar:** the profile page uploads to `<root>/users/<userId>/avatar`, overwriting the old one, through the same signed flow. `users.image` is set on the server after the check.
 - **Account deletion:** Better Auth's `user.deleteUser.beforeDelete` deletes the user's Cloudinary assets by prefix, then their `images`, `albums` and `user_rate_limits` (CLAUDE.md rule).
 
 ### Hard stops
@@ -181,11 +181,10 @@ Each merge deploys. So the Cloudinary keys must be in Vercel before step 4, and 
 | 12  | `test/library-e2e`     | Playwright library specs (two users, filters, banner)                                                                                                                                             | CI green                                                             |
 | 13  | `chore/phase-2-review` | CLAUDE.md, PROGRESS, diagrams, tag `v0.2.0`                                                                                                                                                       | Tag on GitHub                                                        |
 
-## Open questions (for the user, before step 1)
+## Decisions taken at review (2026-12-13)
 
-1. **One Cloudinary account for local and production?** The Free plan is one account. The two options:
-   - **(a)** one account, with root folders `local/` and `prod/` and a separate API key for each environment. The 25 credits and the hard stop are then shared by local and production. That bends "local and prod never share" for this one service, so it would need a decision note.
-   - **(b)** two free Cloudinary accounts (two sign-ups). Fully separate, but two dashboards and two sets of keys.
-
-   Recommendation: **(b)**, if Cloudinary's terms allow a second account for the same person; otherwise (a).
-2. **E2E without Cloudinary.** CI has no Cloudinary keys (adding them would create a third environment). Recommendation: e2e stubs Cloudinary at `lib/cloudinary.ts`, switched on by an env setting that's only allowed outside production. Real uploads are checked by hand in each step, locally and on production.
+1. **One Cloudinary account** for local and production (decision 0008):
+   - root folders `local/` and `prod/`;
+   - a key pair per environment;
+   - shared credits, so local testing stays light.
+2. **E2E stubs Cloudinary** at `lib/cloudinary.ts`, switched on by an env setting that's refused in production. CI never spends credits. Real uploads are checked by hand in each step, locally and on production.

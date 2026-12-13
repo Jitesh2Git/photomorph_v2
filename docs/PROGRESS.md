@@ -100,7 +100,7 @@ Plan: `docs/plans/phase-1.md`.
 
 ## Phase 2: Library and upload
 
-Plan: `docs/plans/phase-2.md` (draft, 2026-12-13; two open questions for the user).
+Plan: `docs/plans/phase-2.md` (reviewed 2026-12-13; decision 0008: one Cloudinary account).
 
 **Done when:** all four upload ways, the grid, filters, albums/tags/favourites, multi-select delete and ZIP, and the avatar work locally and on production; account deletion removes the user's images; other users can never reach them; the hard stops work; CI green; tag `v0.2.0`.
 
