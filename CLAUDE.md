@@ -64,4 +64,11 @@ Filled in as Phase 1 adds them. Run from the repo root.
 - `pnpm typecheck`: `next typegen && tsc --noEmit`.
 - `pnpm dlx shadcn@<version> add <component>`: add a shadcn component, then run `pnpm lint:fix` (shadcn's own style fails `pnpm lint` until Biome reformats it).
 
+Local MongoDB (Docker Desktop must be running; `compose.yaml`, image `mongodb/mongodb-atlas-local:8.0.34` to match Atlas M0's MongoDB 8.0):
+
+- `pnpm docker:up`: start MongoDB on `127.0.0.1:27017` (no auth, local only) and wait until it's healthy.
+- `pnpm docker:ps`, `pnpm docker:logs`: status and logs.
+- `pnpm docker:down`: stop and remove the container; data stays in the named volumes (`docker compose down -v` deletes it).
+- `docker compose exec mongo mongosh "mongodb://localhost:27017/photomorph?directConnection=true"`: a mongosh shell (mongosh isn't installed on the Mac). Every local connection string needs `directConnection=true`.
+
 Next.js 16.5 docs ship inside the package: `AGENTS.md` (kept up to date by `next dev`) points to `node_modules/next/dist/docs/`. Read the relevant guide there before writing Next.js code, since APIs changed in 16.x.

@@ -27,7 +27,12 @@ Plan: `docs/plans/phase-1.md`.
   - Note: `components/site-header.tsx` (server) holds the logo link and the toggle; the layout wraps pages in `<main className="flex-1">`. Our components use arrow functions + default exports; `components/ui/` keeps shadcn's style.
   - Gotcha: shadcn's `globals.css` expects the page font on `--font-sans`; the starter's `--font-geist-sans` silently falls back to the default font. Geist is loaded with `variable: "--font-sans"`.
   - Gotcha: shadcn writes its own style (no semicolons, unsorted imports, value imports for types), which fails `pnpm lint`. Run `pnpm lint:fix` after every `shadcn init`/`add`. Biome's linter is off for `components/ui/**` (formatting stays on).
-- [ ] 4. **Docker MongoDB:** `compose.yaml` with `mongodb/mongodb-atlas-local`, healthcheck, `docker:*` scripts
+- [x] 4. **Docker MongoDB:** `compose.yaml` with `mongodb/mongodb-atlas-local`, healthcheck, `docker:*` scripts
+  - Note: image `mongodb/mongodb-atlas-local:8.0.34`. Atlas docs (2026-12-13): "Atlas uses MongoDB 8.0 for Free clusters", upgraded by Atlas and not selectable, so local is pinned to 8.0 (the image's `latest` is 9.0). Bump it when Atlas moves M0 to a new major.
+  - Note: Compose project `photomorph`, service `mongo` (container `photomorph-mongo-1`), `hostname: mongodb` (required by the image's replica set, set name `mongodb`), port bound to `127.0.0.1:27017` only, no auth locally, `DO_NOT_TRACK=1`. Volumes `photomorph_db`, `photomorph_configdb`, `photomorph_mongot` (Atlas Search indexes).
+  - Note: no healthcheck block: the image has one built in, and `docker compose up -d --wait` (`pnpm docker:up`) waits for it (healthy in about 10 s; first pull of the 2 GB image took about 75 s).
+  - Note: tested in scratch: transactions commit, `createSearchIndex` works, data survives `down`/`up`, the port isn't reachable from the LAN. `mongosh` isn't installed on the Mac; use the container's (`docker compose exec mongo mongosh …`). Connection strings need `?directConnection=true`, because the replica set advertises the hostname `mongodb`, which the Mac can't resolve.
+  - Gotcha: Biome also formats YAML and wants a final newline; a pasted `compose.yaml` without one fails `pnpm lint`. `pnpm lint:fix` adds it.
 - [ ] 5. **Database connection:** Zod-checked env, cached Mongoose connection, Mongoose 8 or 9 decided
 - [ ] 6. **Setup script:** `pnpm db:setup` with versioned steps, `$jsonSchema` validators and indexes for Better Auth's collections
 - [ ] 7. **Better Auth:** MongoDB adapter, route handler, auth client, email + password
