@@ -39,10 +39,10 @@ compose.yaml    mongodb-atlas-local for development
 
 ### Setup script (`pnpm db:setup`, the "migrations")
 
-- `scripts/db-setup.ts` runs every file in `scripts/db-setup/` in order (`001-auth.ts`, `002-…`), each exporting `version`, `name` and `up(db)`. Applied versions go into `schema_versions`; a step runs once. Node 24 runs the TypeScript directly (no build).
-- Each `up` uses `createCollection` / `collMod` with a `$jsonSchema` validator (`validationLevel: "strict"`, `validationAction: "error"`) and `createIndexes`. A step never edits an older one; a change is a new step (same rule as SQL migrations).
-- Phase 1 step `001-auth`: validators for `users`, `sessions`, `accounts`, `verifications` matching Better Auth's fields (checked against the adapter's real documents in scratch), unique `users.email`, unique partial `users.username`, unique `sessions.token`, TTL on `sessions.expiresAt` and `verifications.expiresAt` (`expireAfterSeconds: 0`).
-- Refuses to run against a database name that isn't expected for the environment (`photomorph`, `photomorph_test`, or the prod name set in the GitHub secret).
+- `scripts/db-setup.mts` runs every file in `scripts/db-setup/` in order (`001-auth.mts`, `002-…`), each exporting `step` with `version`, `name` and `up(db)`. Applied versions go into `schema_versions`; a step runs once. Node 24 runs the TypeScript directly (no build), so the files are `.mts`.
+- Each `up` uses `setValidator` (`createCollection` or `collMod` with a `$jsonSchema` validator, `validationLevel: "strict"`, `validationAction: "error"`) and `createIndex`. A step never edits an older one; a change is a new step (same rule as SQL migrations).
+- Phase 1 step `001-auth`: validators for `users`, `sessions`, `accounts`, `verifications` matching Better Auth's real documents, and TTL indexes on `sessions.expiresAt` and `verifications.expiresAt` (`expireAfterSeconds: 0`). Better Auth creates its own indexes on startup (unique `users.email` and `sessions.token`, `userId` and `identifier` lookups), so setup never indexes those fields. The unique `username` index comes with usernames in step 9.
+- Refuses to run against a database not named `photomorph` or `photomorph_test` (Atlas uses `photomorph` too).
 - Runs: by hand locally, in CI against the test database before e2e, and in a CI job on `main` against Atlas (from step 13).
 
 ### Better Auth
