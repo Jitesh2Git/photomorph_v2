@@ -10,7 +10,7 @@ A Next.js 16 app at the repo root where anyone can sign up with email and passwo
 
 ## Scope
 
-- **In:** the app skeleton, light/dark, MongoDB (local and Atlas), the setup script, Better Auth email + password, profile (name, username, change password, delete account), Arcjet on the auth routes, tests, CI.
+- **In:** the app skeleton, light/dark, MongoDB (local and Atlas), the setup script, Better Auth email + password, profile (name, username, change password, delete account), rate limits on the auth routes (Better Auth, decision 0006), tests, CI.
 - **Out:** anything with images (Phase 2: the avatar upload and deleting Cloudinary assets with the account wait for Cloudinary), credits and the 15 free credits (Phase 4 adds the `credits` field, the ledger and the sign-up bonus), Stripe, sharing.
 
 ## How each step is run
@@ -24,7 +24,7 @@ Learning mode (CLAUDE.md): Claude builds and tests the step in a scratch copy fi
 ```
 app/            routes: (auth)/sign-in, (auth)/sign-up, profile, api/auth/[...all]
 components/     our components (arrow functions, default export); ui/ = shadcn's own style
-lib/            env.ts (Zod-checked env), db.ts (Mongoose connection), auth.ts, auth-client.ts, arcjet.ts
+lib/            env.ts (Zod-checked env), db.ts (Mongoose connection), auth.ts, auth-client.ts
 models/         Mongoose schemas (from Phase 2 on; Phase 1 only has Better Auth's collections)
 scripts/        db-setup.ts + db-setup/NNN-name.ts (versioned setup steps)
 e2e/            Playwright specs
@@ -52,12 +52,12 @@ compose.yaml    mongodb-atlas-local for development
 - **Profile page** (`/profile`, signed-in only): name, username, change password (with "sign out other devices"), delete account (`deleteUser`, asks for the password). Avatar: initials for now; upload in Phase 2.
 - `proxy.ts` (Next 16's middleware) sends signed-out visitors away from `/profile` and signed-in ones away from `/sign-in` / `/sign-up`; pages still check the session themselves.
 
-### Arcjet (step 10)
+### Rate limits (step 10, decision 0006)
 
-- `lib/arcjet.ts`: one client with **Shield** (`mode: "LIVE"`).
-- The auth route wraps Better Auth's POST handler: for `/sign-up/email` and `/sign-in/email`, a sliding-window rate limit per IP (for example 5 per 10 minutes) and `detectBot` (deny automated clients, allow none). Other auth calls (get-session) skip Arcjet, to save the 10,000 monthly requests.
-- Fail-open: if `decision.isErrored()`, log and continue.
-- E2E and CI: `ARCJET_KEY` is a local key with the mode set to `DRY_RUN` through an env flag, so tests never get blocked or spend requests. Arcjet's free plan and keys per environment are checked at the step.
+- Better Auth's built-in limiter in `lib/auth.ts`: `rateLimit: { enabled: true, storage: "database", modelName: "rate_limit", customRules }` (collection `rate_limits`).
+- 5 per 10 minutes per IP for `/sign-in/email`, `/sign-up/email`, `/change-password`, `/delete-user`; 100 per 10 seconds for other auth calls. A blocked call gets 429 with `X-Retry-After`; the forms say "Too many attempts. Try again in a few minutes."
+- Setup step `003-rate-limits`: validator only (Better Auth creates the unique `key` index and prunes old rows).
+- E2E (step 11): the limiter stays on; tests either stay under the limits or clear `rate_limits` between runs (decided at step 11).
 
 ### Tests
 
@@ -72,26 +72,26 @@ compose.yaml    mongodb-atlas-local for development
 ### Production (moved to Phase 7, decision 0005)
 
 - **Atlas M0:** the user creates the free cluster (no card needed), a database user with access to `photomorph` only, network access `0.0.0.0/0` (Vercel and GitHub runners have no fixed IPs; the strong password is the guard).
-- **Vercel Hobby:** import the GitHub repo, production branch `main`, env vars (`MONGODB_URI`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `ARCJET_KEY` prod key). Preview deployments turned off (they would need a database; two environments only).
+- **Vercel Hobby:** import the GitHub repo, production branch `main`, env vars (`MONGODB_URI`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`). Preview deployments turned off (they would need a database; two environments only).
 - **Setup on prod:** a CI job on pushes to `main` runs `pnpm db:setup` with the Atlas URI from GitHub Secrets.
 - Smoke check: sign up on the production URL.
 
 ## Steps
 
-| #   | Branch                   | What                                                                                                                  | Checked by                                                      |
-| --- | ------------------------ | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| 0   | `main`                   | Docs, `.gitignore`, first commit and push (Claude)                                                                    | `git log`, GitHub shows the docs                                |
-| 1   | `chore/next-app`         | create-next-app at the root (TypeScript, App Router, Tailwind, no ESLint, pnpm), `.nvmrc`, `packageManager`           | `pnpm dev` shows the starter page, `pnpm build` passes          |
-| 2   | `chore/biome`            | Biome config, `lint` / `lint:fix` / `format` / `typecheck` scripts, `.vscode/settings.json`                           | `pnpm lint`, `pnpm typecheck`                                   |
-| 3   | `feat/ui-shell`          | shadcn init, base layout with header, light/dark toggle (next-themes)                                                 | Toggle works, no hydration warning, lint passes                 |
-| 4   | `chore/docker-mongo`     | `compose.yaml` with `mongodb/mongodb-atlas-local` (pinned tag, volume, healthcheck, `127.0.0.1` only), docker scripts | `pnpm docker:up` healthy, `mongosh` ping                        |
-| 5   | `feat/db`                | `lib/env.ts` (Zod), `lib/db.ts` cached connection, Mongoose 9 (decision 0004), `.env.example`                         | A health route reads from Mongo                                 |
-| 6   | `feat/db-setup`          | `pnpm db:setup` runner + `001-auth` validators and indexes, `schema_versions`                                         | Re-run is a no-op; a bad insert is rejected by the validator    |
-| 7   | `feat/auth`              | Better Auth with the MongoDB adapter, route handler, auth client, `BETTER_AUTH_*` env                                 | `/api/auth/ok`, a sign-up with curl writes `users`              |
-| 8   | `feat/auth-pages`        | Sign-up and sign-in pages (react-hook-form + Zod), `proxy.ts`, header user menu, sign out                             | Sign up, sign out, sign in in the browser                       |
-| 9   | `feat/profile`           | `/profile`: name, username, change password, delete account                                                           | Each action in the browser; username clash shows an error       |
-| 10  | `feat/arcjet`            | Arcjet Shield + rate limit + bots on sign-up and sign-in, fail-open, dry run in tests                                 | Sixth quick sign-in attempt gets 429; Arcjet dashboard shows it |
-| 11  | `test/vitest-playwright` | Vitest unit tests, Playwright smoke test on `photomorph_test`, `pnpm test` / `pnpm test:e2e`                          | Both pass; a flipped expectation fails                          |
-| 12  | `ci/github-actions`      | CI workflow with the Mongo service, then the `main` ruleset                                                           | Green run on the PR; a direct push to `main` is refused         |
-| 13  | `chore/deploy`           | Moved to Phase 7 (decision 0005): Atlas M0, Vercel, prod env, `db:setup` on `main`                                    | —                                                               |
-| 14  | `chore/phase-1-review`   | CLAUDE.md commands and conventions, PROGRESS notes, tag `v0.1.0`                                                      | Tag pushed on the merge commit                                  |
+| #   | Branch                   | What                                                                                                                  | Checked by                                                   |
+| --- | ------------------------ | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| 0   | `main`                   | Docs, `.gitignore`, first commit and push (Claude)                                                                    | `git log`, GitHub shows the docs                             |
+| 1   | `chore/next-app`         | create-next-app at the root (TypeScript, App Router, Tailwind, no ESLint, pnpm), `.nvmrc`, `packageManager`           | `pnpm dev` shows the starter page, `pnpm build` passes       |
+| 2   | `chore/biome`            | Biome config, `lint` / `lint:fix` / `format` / `typecheck` scripts, `.vscode/settings.json`                           | `pnpm lint`, `pnpm typecheck`                                |
+| 3   | `feat/ui-shell`          | shadcn init, base layout with header, light/dark toggle (next-themes)                                                 | Toggle works, no hydration warning, lint passes              |
+| 4   | `chore/docker-mongo`     | `compose.yaml` with `mongodb/mongodb-atlas-local` (pinned tag, volume, healthcheck, `127.0.0.1` only), docker scripts | `pnpm docker:up` healthy, `mongosh` ping                     |
+| 5   | `feat/db`                | `lib/env.ts` (Zod), `lib/db.ts` cached connection, Mongoose 9 (decision 0004), `.env.example`                         | A health route reads from Mongo                              |
+| 6   | `feat/db-setup`          | `pnpm db:setup` runner + `001-auth` validators and indexes, `schema_versions`                                         | Re-run is a no-op; a bad insert is rejected by the validator |
+| 7   | `feat/auth`              | Better Auth with the MongoDB adapter, route handler, auth client, `BETTER_AUTH_*` env                                 | `/api/auth/ok`, a sign-up with curl writes `users`           |
+| 8   | `feat/auth-pages`        | Sign-up and sign-in pages (react-hook-form + Zod), `proxy.ts`, header user menu, sign out                             | Sign up, sign out, sign in in the browser                    |
+| 9   | `feat/profile`           | `/profile`: name, username, change password, delete account                                                           | Each action in the browser; username clash shows an error    |
+| 10  | `feat/auth-rate-limit`   | Better Auth rate limiter in MongoDB on sign-in, sign-up, change password, delete account                              | Sixth quick sign-in attempt gets 429; a row in `rate_limits` |
+| 11  | `test/vitest-playwright` | Vitest unit tests, Playwright smoke test on `photomorph_test`, `pnpm test` / `pnpm test:e2e`                          | Both pass; a flipped expectation fails                       |
+| 12  | `ci/github-actions`      | CI workflow with the Mongo service, then the `main` ruleset                                                           | Green run on the PR; a direct push to `main` is refused      |
+| 13  | `chore/deploy`           | Moved to Phase 7 (decision 0005): Atlas M0, Vercel, prod env, `db:setup` on `main`                                    | —                                                            |
+| 14  | `chore/phase-1-review`   | CLAUDE.md commands and conventions, PROGRESS notes, tag `v0.1.0`                                                      | Tag pushed on the merge commit                               |

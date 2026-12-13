@@ -4,7 +4,7 @@ An AI image editor that runs on credits: upload images to a private library, edi
 
 A from-scratch rebuild of PhotoMorph v1, built by hand one phase at a time, on free services only.
 
-**Stack:** Next.js 16, TypeScript, Tailwind 4 + shadcn/ui, Better Auth, MongoDB (Atlas M0 / Docker locally) with Mongoose, Cloudinary, Stripe (test mode), Arcjet, Vercel Hobby, Biome, Vitest, Playwright, GitHub Actions.
+**Stack:** Next.js 16, TypeScript, Tailwind 4 + shadcn/ui, Better Auth, MongoDB (Atlas M0 / Docker locally) with Mongoose, Cloudinary, Stripe (test mode), Vercel Hobby, Biome, Vitest, Playwright, GitHub Actions.
 
 ## Docs
 

@@ -24,6 +24,22 @@ const createAuth = (client: MongoClient) =>
       // The profile page's "Delete account" (asks for the password).
       deleteUser: { enabled: true },
     },
+    // Limits requests per IP and path, counted in MongoDB (rate_limits) so every
+    // server instance shares the count. Better Auth only turns it on in
+    // production by default; on everywhere so it's tested the same way.
+    rateLimit: {
+      enabled: true,
+      storage: "database",
+      modelName: "rate_limit",
+      // Other auth calls: 100 per 10 seconds (Better Auth's default).
+      // Password-checking calls: 5 per 10 minutes, against password guessing.
+      customRules: {
+        "/sign-in/email": { window: 600, max: 5 },
+        "/sign-up/email": { window: 600, max: 5 },
+        "/change-password": { window: 600, max: 5 },
+        "/delete-user": { window: 600, max: 5 },
+      },
+    },
     plugins: [
       // A unique, lowercase `username` (3–30 letters, digits, _ or .) for public
       // profiles. Better Auth checks it's free and indexes it itself.

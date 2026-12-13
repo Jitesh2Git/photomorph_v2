@@ -42,7 +42,7 @@ Environment variables set in the shell win over `.env.local` (Next.js and `proce
 
 ## Then explain
 
-Learning-mode format (CLAUDE.md): what and why in a few lines, the design choices with a real trade-off, then numbered steps with "📍 where to run it" above each command block and **whole files** ready to paste. Start with the branch (`git switch -c <type>/<name>`). Say plainly what couldn't be tested in scratch (for example anything needing the user's own accounts: Atlas, Vercel, Arcjet, GitHub settings).
+Learning-mode format (CLAUDE.md): what and why in a few lines, the design choices with a real trade-off, then numbered steps with "📍 where to run it" above each command block and **whole files** ready to paste. Start with the branch (`git switch -c <type>/<name>`). Say plainly what couldn't be tested in scratch (for example anything needing the user's own accounts: Atlas, Vercel, GitHub settings).
 
 ## Clean up
 
