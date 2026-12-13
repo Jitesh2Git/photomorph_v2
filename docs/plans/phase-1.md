@@ -33,8 +33,8 @@ compose.yaml    mongodb-atlas-local for development
 
 ### MongoDB connection (`lib/db.ts`)
 
-- One `MongoClient` / Mongoose connection cached on `globalThis`, so Next's hot reload and Vercel's warm functions reuse it (Atlas M0 allows 500 connections). Small pool (`maxPoolSize` around 10).
-- Better Auth gets the **same** client (`mongoose.connection.getClient()`), so its adapter can run transactions. Mongoose 9 (current) uses the `mongodb` 7.9 driver and Better Auth accepts `^6 || ^7`, so one driver serves both. Step 5 decides Mongoose 8 vs 9 (LOCKED.md says 8).
+- One `MongoClient` per server process: `getClient()` caches the connect promise on `globalThis` (hot reload and warm Vercel functions reuse it; a failed connection is dropped so the next call retries). Small pool (`maxPoolSize: 10`; Atlas M0 allows 500 connections).
+- Mongoose is attached to that client after it connects (`mongoose.connection.setClient`), and Better Auth gets the **same** client in step 7, so one transaction can span both. Mongoose 9.13.4 + `mongodb` 7.9.1, pinned exactly (decision 0004).
 - Local URI: `mongodb://127.0.0.1:27017/photomorph?directConnection=true`. Tests: the same with `photomorph_test`.
 
 ### Setup script (`pnpm db:setup`, the "migrations")
@@ -85,7 +85,7 @@ compose.yaml    mongodb-atlas-local for development
 | 2   | `chore/biome`            | Biome config, `lint` / `lint:fix` / `format` / `typecheck` scripts, `.vscode/settings.json`                           | `pnpm lint`, `pnpm typecheck`                                   |
 | 3   | `feat/ui-shell`          | shadcn init, base layout with header, light/dark toggle (next-themes)                                                 | Toggle works, no hydration warning, lint passes                 |
 | 4   | `chore/docker-mongo`     | `compose.yaml` with `mongodb/mongodb-atlas-local` (pinned tag, volume, healthcheck, `127.0.0.1` only), docker scripts | `pnpm docker:up` healthy, `mongosh` ping                        |
-| 5   | `feat/db`                | `lib/env.ts` (Zod), `lib/db.ts` cached connection, Mongoose 8 or 9 decided, `.env.example`                            | A health route reads from Mongo                                 |
+| 5   | `feat/db`                | `lib/env.ts` (Zod), `lib/db.ts` cached connection, Mongoose 9 (decision 0004), `.env.example`                         | A health route reads from Mongo                                 |
 | 6   | `feat/db-setup`          | `pnpm db:setup` runner + `001-auth` validators and indexes, `schema_versions`                                         | Re-run is a no-op; a bad insert is rejected by the validator    |
 | 7   | `feat/auth`              | Better Auth with the MongoDB adapter, route handler, auth client, `BETTER_AUTH_*` env                                 | `/api/auth/ok`, a sign-up with curl writes `users`              |
 | 8   | `feat/auth-pages`        | Sign-up and sign-in pages (react-hook-form + Zod), `proxy.ts`, header user menu, sign out                             | Sign up, sign out, sign in in the browser                       |

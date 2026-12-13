@@ -46,6 +46,7 @@ Project skills for this loop (`.claude/skills/`, excluded from Biome so it can't
 - **React components:** arrow functions with a default export at the bottom (`const ModeToggle = () => { ... };` then `export default ModeToggle;`). Pages and layouts follow the same style. Exception: shadcn-generated files in `components/ui/` keep shadcn's own style.
 - **Look:** light and dark only, through next-themes (`dark` class on `<html>`). Colours come from shadcn's tokens (`bg-background`, `text-muted-foreground`, `bg-primary`, …), never literal colours, so both modes work. Headings use `font-heading`.
 - **Security (LOCKED.md "Security rules"):** the acting user's id always comes from the session; prices, costs and credit amounts from server tables; every action checks ownership; credits change only in server code (sign-up bonus, verified webhook, successful transform, admin CLI); transform URLs are built and signed on the server.
+- **Database access:** always through `getClient()` / `getDb()` from `lib/db.ts` (one shared `MongoClient`, retried if the first connection failed); never call `mongoose.connect()` or create another `MongoClient`. Mongoose models are used after `await getClient()` so Mongoose is attached. Transactions: `client.startSession()` + `withTransaction`, passing `{ session }` to both Mongoose and driver calls. Server settings are read from `env` (`lib/env.ts`, Zod-checked), never `process.env` directly; a new setting goes in its schema and in `.env.example`. `mongoose` and `mongodb` are pinned exactly and bumped together (decision 0004).
 - **Database:** collections are plural snake_case (`users`, `credit_ledger`), fields camelCase. Every collection's rules (validator, indexes) come from a numbered step in `scripts/db-setup/`; never edit an applied step, add a new one.
 - **Secrets:** never commit `.env*` files. Only `.env.example` with placeholder values is committed.
 - **Environments:** exactly two, local (Docker MongoDB on the Mac) and prod (Vercel + Atlas M0). They never share data or secrets. Tests use `photomorph_test`.
@@ -64,11 +65,14 @@ Filled in as Phase 1 adds them. Run from the repo root.
 - `pnpm typecheck`: `next typegen && tsc --noEmit`.
 - `pnpm dlx shadcn@<version> add <component>`: add a shadcn component, then run `pnpm lint:fix` (shadcn's own style fails `pnpm lint` until Biome reformats it).
 
+Web app settings: `.env.local`, copied from `.env.example` (`MONGODB_URI`); restart `pnpm dev` after changing it.
+
 Local MongoDB (Docker Desktop must be running; `compose.yaml`, image `mongodb/mongodb-atlas-local:8.0.34` to match Atlas M0's MongoDB 8.0):
 
 - `pnpm docker:up`: start MongoDB on `127.0.0.1:27017` (no auth, local only) and wait until it's healthy.
 - `pnpm docker:ps`, `pnpm docker:logs`: status and logs.
 - `pnpm docker:down`: stop and remove the container; data stays in the named volumes (`docker compose down -v` deletes it).
+- `curl http://localhost:3000/api/health`: `{"ok":true,"database":"up"}` when the app can reach MongoDB (503 otherwise).
 - `docker compose exec mongo mongosh "mongodb://localhost:27017/photomorph?directConnection=true"`: a mongosh shell (mongosh isn't installed on the Mac). Every local connection string needs `directConnection=true`.
 
 Next.js 16.5 docs ship inside the package: `AGENTS.md` (kept up to date by `next dev`) points to `node_modules/next/dist/docs/`. Read the relevant guide there before writing Next.js code, since APIs changed in 16.x.
