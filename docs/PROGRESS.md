@@ -100,7 +100,24 @@ Plan: `docs/plans/phase-1.md`.
 
 ## Phase 2: Library and upload
 
-Planned in `docs/plans/phase-2.md` when Phase 1 ends. Rough scope (LOCKED.md): signed uploads (drag and drop, picker, paste, URL import), 10 MB and format checks, private by default, grid with filters, albums, tags, favourites, multi-select delete and ZIP download, avatar upload, Cloudinary usage hard stop.
+Plan: `docs/plans/phase-2.md` (draft, 2026-12-13; two open questions for the user).
+
+**Done when:** all four upload ways, the grid, filters, albums/tags/favourites, multi-select delete and ZIP, and the avatar work locally and on production; account deletion removes the user's images; other users can never reach them; the hard stops work; CI green; tag `v0.2.0`.
+
+- [ ] 0. **Plan:** `docs/plans/phase-2.md` reviewed, open questions answered
+- [ ] 1. **Cloudinary:** account, strict transformations, env vars, `lib/cloudinary.ts`, delivery-type spike (decision note)
+- [ ] 2. **Image models:** `images`, `albums`, setup steps `004`, `005`
+- [ ] 3. **Hard stops:** `app_state`, Cloudinary usage, Atlas storage, Admin API budget, banner
+- [ ] 4. **Upload signing:** `user_rate_limits`, `requestUpload`, `completeUpload`
+- [ ] 5. **Upload UI:** `/library`, drag and drop, picker, paste, progress
+- [ ] 6. **URL import**
+- [ ] 7. **Library grid:** thumbnails, pagination, details, filters
+- [ ] 8. **Organise:** albums, tags, favourites
+- [ ] 9. **Multi-select:** delete, ZIP in the browser
+- [ ] 10. **Avatar**
+- [ ] 11. **Account clean-up:** images deleted with the account
+- [ ] 12. **Library e2e**
+- [ ] 13. **Phase review:** tag `v0.2.0`
 
 ## Phase 3: Editor, transforms and versions
 
