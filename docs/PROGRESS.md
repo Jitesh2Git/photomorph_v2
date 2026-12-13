@@ -86,6 +86,10 @@ Plan: `docs/plans/phase-1.md`.
   - [x] 12b. Repository ruleset `main` (Settings → Rules → Rulesets): active, no bypass, default branch; restrict deletions, block force pushes, PR required (0 approvals: GitHub never lets you approve your own PR), merge commits only, required check "Lint, typecheck and tests" (GitHub Actions), not "up to date" strict
   - Gotcha: the required check must match the job's `name:` exactly (without one, it's the job id `checks`); a name that never reports blocks every PR. Read the ruleset back with `curl -s https://api.github.com/repos/Jitesh2Git/photomorph_v2/rules/branches/main` (public repo, no token).
 - [ ] 13. **First deploy:** Atlas M0, Vercel Hobby, prod secrets, `db:setup` on `main`, sign-up works in production (moved to Phase 7 by decision 0005, back by decision 0007)
+  - [x] 13a. Atlas M0 (user): project and cluster `photomorph` on AWS us-east-1 (next to Vercel's `iad1`), no sample data; user `photomorph-app` with `readWrite` + `dbAdmin` on `photomorph` only; IP access list `0.0.0.0/0`; GitHub repository secret `PROD_MONGODB_URI` (`mongodb+srv://…mongodb.net/photomorph`)
+  - Gotcha: `dbAdmin` is needed because `readWrite` can't run `collMod` (setup steps that change a validator). The database name must be added after `.net/`, or the app uses `test` and `db:setup` refuses it. Atlas's menu is now Security → Database & Network Access → IP Access List.
+  - [ ] 13b. Deploy code (Claude, "you do it"): `vercel.json` (`regions: ["iad1"]`, only `main` deploys: `deploymentEnabled { main: true, "**": false }`), `engines.node: "24.x"` (Vercel defaults to Node 26), `@vercel/functions` 4.0.0 `attachDatabasePool(client)` + `maxIdleTimeMS: 5000` in `lib/db.ts` (a no-op off Vercel), CI job `db-setup-prod` after `checks` on pushes to `main`; runs on `main` are never cancelled
+  - [ ] 13c. Vercel project (user): import the repo, env vars, `ENABLE_EXPERIMENTAL_COREPACK=1` (so Vercel uses pnpm 12.29.0 from `packageManager`), first deploy, sign-up on the production URL
 - [ ] 14. **Phase review:** CLAUDE.md and PROGRESS updated, tag `v0.1.0`
 
 ## Phase 2: Library and upload
