@@ -2,6 +2,7 @@ import "server-only";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { betterAuth } from "better-auth/minimal";
 import { nextCookies } from "better-auth/next-js";
+import { username } from "better-auth/plugins/username";
 import type { MongoClient } from "mongodb";
 import { getClient } from "@/lib/db";
 import { env } from "@/lib/env";
@@ -19,8 +20,17 @@ const createAuth = (client: MongoClient) =>
       enabled: true,
       minPasswordLength: 8,
     },
-    // Lets server actions set Better Auth's cookies. Must stay the last plugin.
-    plugins: [nextCookies()],
+    user: {
+      // The profile page's "Delete account" (asks for the password).
+      deleteUser: { enabled: true },
+    },
+    plugins: [
+      // A unique, lowercase `username` (3–30 letters, digits, _ or .) for public
+      // profiles. Better Auth checks it's free and indexes it itself.
+      username({ displayUsername: false }),
+      // Lets server actions set Better Auth's cookies. Must stay the last plugin.
+      nextCookies(),
+    ],
   });
 
 export type Auth = ReturnType<typeof createAuth>;

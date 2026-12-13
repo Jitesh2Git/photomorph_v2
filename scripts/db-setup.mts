@@ -5,9 +5,10 @@
 import { existsSync } from "node:fs";
 import { MongoClient } from "mongodb";
 import { step as auth } from "./db-setup/001-auth.mts";
+import { step as username } from "./db-setup/002-username.mts";
 import type { SetupStep } from "./db-setup/lib.mts";
 
-const steps: SetupStep[] = [auth];
+const steps: SetupStep[] = [auth, username];
 
 // The shell's MONGODB_URI wins over .env.local (loadEnvFile doesn't override).
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");

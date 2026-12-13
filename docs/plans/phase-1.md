@@ -41,14 +41,14 @@ compose.yaml    mongodb-atlas-local for development
 
 - `scripts/db-setup.mts` runs every file in `scripts/db-setup/` in order (`001-auth.mts`, `002-…`), each exporting `step` with `version`, `name` and `up(db)`. Applied versions go into `schema_versions`; a step runs once. Node 24 runs the TypeScript directly (no build), so the files are `.mts`.
 - Each `up` uses `setValidator` (`createCollection` or `collMod` with a `$jsonSchema` validator, `validationLevel: "strict"`, `validationAction: "error"`) and `createIndex`. A step never edits an older one; a change is a new step (same rule as SQL migrations).
-- Phase 1 step `001-auth`: validators for `users`, `sessions`, `accounts`, `verifications` matching Better Auth's real documents, and TTL indexes on `sessions.expiresAt` and `verifications.expiresAt` (`expireAfterSeconds: 0`). Better Auth creates its own indexes on startup (unique `users.email` and `sessions.token`, `userId` and `identifier` lookups), so setup never indexes those fields. The unique `username` index comes with usernames in step 9.
+- Phase 1 step `001-auth`: validators for `users`, `sessions`, `accounts`, `verifications` matching Better Auth's real documents, and TTL indexes on `sessions.expiresAt` and `verifications.expiresAt` (`expireAfterSeconds: 0`). Better Auth creates its own indexes on startup (unique `users.email` and `sessions.token`, `userId` and `identifier` lookups), so setup never indexes those fields. Step `002-username` adds `username` to the `users` validator; Better Auth creates its unique index.
 - Refuses to run against a database not named `photomorph` or `photomorph_test` (Atlas uses `photomorph` too).
 - Runs: by hand locally, in CI against the test database before e2e, and in a CI job on `main` against Atlas (from step 13).
 
 ### Better Auth
 
 - `lib/auth.ts`: `betterAuth` from `better-auth/minimal`, `mongodbAdapter(client.db(), { client, usePlural: true })` on the shared client, `emailAndPassword: { enabled: true, minPasswordLength: 8 }` (no email verification: no email service), `nextCookies()` plugin last so server actions can set cookies. Created lazily by `getAuth()` once the client has connected. Route handler `app/api/auth/[...all]/route.ts` calls `(await getAuth()).handler(request)`.
-- **Username:** Better Auth's `username` plugin (normalised, unique) is checked in step 9 against our own field; whichever is simpler wins.
+- **Username:** Better Auth's `username` plugin (`displayUsername: false`): lowercase, 3–30 of `a-z0-9_.`, unique through its own partial index; setup step `002-username` adds the field to the `users` validator.
 - **Profile page** (`/profile`, signed-in only): name, username, change password (with "sign out other devices"), delete account (`deleteUser`, asks for the password). Avatar: initials for now; upload in Phase 2.
 - `proxy.ts` (Next 16's middleware) sends signed-out visitors away from `/profile` and signed-in ones away from `/sign-in` / `/sign-up`; pages still check the session themselves.
 

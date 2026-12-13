@@ -6,6 +6,11 @@ const messages: Record<string, string> = {
   INVALID_EMAIL_OR_PASSWORD: "Wrong email or password.",
   PASSWORD_TOO_SHORT: "Use at least 8 characters.",
   PASSWORD_TOO_LONG: "Use 128 characters or fewer.",
+  INVALID_PASSWORD: "That password is wrong.",
+  USERNAME_IS_ALREADY_TAKEN: "That username is taken. Try another.",
+  USERNAME_TOO_SHORT: "Use at least 3 characters.",
+  USERNAME_TOO_LONG: "Use 30 characters or fewer.",
+  INVALID_USERNAME: "Use only letters, numbers, _ and .",
 };
 
 export const authErrorMessage = (error: { code?: string; status?: number }) => {
