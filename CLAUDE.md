@@ -34,7 +34,7 @@ Project skills for this loop (`.claude/skills/`, excluded from Biome so it can't
 
 ## Machine (as of 2026-12-13)
 
-- Installed: Node 24.21 LTS (nvm; other versions are installed too, so check `node -v` and run `nvm use` against `.nvmrc`), pnpm 12.18.0 via corepack (pinned by `packageManager` in `package.json`), Docker 29.10 (Docker Desktop must be running for Compose).
+- Installed: Node 24.21 LTS (nvm; other versions are installed too, so check `node -v` and run `nvm use` against `.nvmrc`), pnpm via corepack (10.28.1 outside a project; the project pins 12.29.0 with `packageManager` in `package.json`), Docker 29.10 (Docker Desktop must be running for Compose).
 - pnpm refuses package versions published less than a day ago (its supply-chain protection), so a fresh release installs the next day; don't add `minimumReleaseAgeExclude` entries just to update sooner.
 - Not installed: GitHub CLI (`gh`). The user creates repos and PRs on github.com. No SSH key: `origin` is HTTPS with the keychain credential.
 
@@ -57,3 +57,6 @@ Filled in as Phase 1 adds them. Run from the repo root.
 
 - `pnpm install`: install dependencies (never use npm).
 - `pnpm dev`: the dev server on http://localhost:3000.
+- `pnpm build`: production build (`pnpm start` serves it).
+
+Next.js 16.5 docs ship inside the package: `AGENTS.md` (kept up to date by `next dev`) points to `node_modules/next/dist/docs/`. Read the relevant guide there before writing Next.js code, since APIs changed in 16.x.
