@@ -1,0 +1,23 @@
+# Local development only (decision 0003). Production uses Atlas M0, which runs MongoDB 8.0.
+name: photomorph
+
+services:
+  mongo:
+    image: mongodb/mongodb-atlas-local:8.0.34
+    # The image's replica set needs a fixed hostname (MongoDB's Compose guide).
+    hostname: mongodb
+    environment:
+      DO_NOT_TRACK: "1"
+    ports:
+      # Only this Mac can connect: no password locally, so never expose it to the network.
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - db:/data/db
+      - configdb:/data/configdb
+      - mongot:/data/mongot
+    # No healthcheck here: the image has one built in, so `up --wait` waits for it.
+
+volumes:
+  db:
+  configdb:
+  mongot:
