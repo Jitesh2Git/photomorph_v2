@@ -4,6 +4,7 @@ import {
   deleteUserAssets,
   imageUrl,
   makeAiFile,
+  makeExport,
   makePreview,
   newPublicId,
   previewUrl,
@@ -116,6 +117,33 @@ describe("makePreview", () => {
     expect(await makePreview(id, "a_90")).toBe(false);
     vi.spyOn(cloudinary.uploader, "explicit").mockRejectedValue({ message: "test-secret" });
     expect(await makePreview(id, "a_90")).toBe(false);
+  });
+});
+
+describe("makeExport", () => {
+  const id = `local/users/${userId}/photo`;
+  const explicit = () => vi.spyOn(cloudinary.uploader, "explicit");
+
+  it("gives the size and the signed address of exactly the file it made", async () => {
+    const made = { width: 40, height: 30, bytes: 500 };
+    const spy = explicit().mockResolvedValue({ eager: [made] } as never);
+    const file = await makeExport(id, "a_90/f_png", "png");
+    expect(spy).toHaveBeenCalledWith(
+      id,
+      expect.objectContaining({
+        type: "authenticated",
+        eager: [{ raw_transformation: "a_90/f_png" }],
+      }),
+    );
+    expect(file).toMatchObject(made);
+    expect(file?.url).toMatch(new RegExp(`/s--[\\w-]+--/a_90/f_png/v1/${id}\\.png$`));
+  });
+
+  it("gives nothing when Cloudinary fails, and keeps its error to itself", async () => {
+    explicit().mockResolvedValue({ eager: [{ status: "failed" }] } as never);
+    expect(await makeExport(id, "f_png", "png")).toBeNull();
+    explicit().mockRejectedValue({ message: "test-secret" });
+    expect(await makeExport(id, "f_png", "png")).toBeNull();
   });
 });
 

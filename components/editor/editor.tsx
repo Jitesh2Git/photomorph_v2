@@ -1,21 +1,24 @@
 "use client";
 
+import { Download } from "lucide-react";
 import { useState, useTransition } from "react";
 import { runAiEditAction, saveBasicEditAction } from "@/app/library/[id]/actions";
 import AiButtons from "@/components/editor/ai-buttons";
 import AiTool, { type AiToolOp, isAiTool } from "@/components/editor/ai-tool";
 import CompareSlider from "@/components/editor/compare-slider";
 import CropTool from "@/components/editor/crop-tool";
+import ExportTool from "@/components/editor/export-tool";
 import FiltersTool from "@/components/editor/filters-tool";
 import ResizeTool from "@/components/editor/resize-tool";
 import Timeline from "@/components/editor/timeline";
 import Toolbar, { type BasicTool } from "@/components/editor/toolbar";
+import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import type { EditorVersion } from "@/lib/images";
 import type { AiEdit } from "@/lib/transforms/ai";
 import type { BasicEdit } from "@/lib/transforms/basic";
 
-type Tool = BasicTool | AiToolOp;
+type Tool = BasicTool | AiToolOp | "export";
 const BASIC_TOOLS = { crop: CropTool, resize: ResizeTool, filters: FiltersTool };
 
 type Props = {
@@ -57,7 +60,7 @@ const Editor = ({ image: { id, title, currentVersion, versions } }: Props) => {
     send(() => runAiEditAction({ id, from: current.n, edit }));
   };
 
-  const OpenTool = tool && !isAiTool(tool) ? BASIC_TOOLS[tool] : null;
+  const OpenTool = tool && tool !== "export" && !isAiTool(tool) ? BASIC_TOOLS[tool] : null;
   // Another version has another size, so an open panel starts again.
   const toolProps = {
     title,
@@ -71,7 +74,18 @@ const Editor = ({ image: { id, title, currentVersion, versions } }: Props) => {
     // the settings and the picture are visible together. Each tool gives a panel and a picture.
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_auto_1fr]">
       <div className="flex flex-col gap-2 lg:col-span-2">
-        <Toolbar open={tool} busy={saving} onOpen={openTool} onSave={save} />
+        <div className="flex flex-wrap justify-between gap-2">
+          <Toolbar open={tool} busy={saving} onOpen={openTool} onSave={save} />
+          <Button
+            variant={tool === "export" ? "default" : "outline"}
+            aria-pressed={tool === "export"}
+            disabled={saving}
+            onClick={() => openTool(tool === "export" ? null : "export")}
+          >
+            <Download aria-hidden />
+            Export
+          </Button>
+        </div>
         <AiButtons
           source={current}
           running={running}
@@ -89,6 +103,8 @@ const Editor = ({ image: { id, title, currentVersion, versions } }: Props) => {
         <OpenTool key={current.n} {...toolProps} onSave={save} />
       ) : tool && isAiTool(tool) ? (
         <AiTool key={`${tool}-${current.n}`} {...toolProps} op={tool} onRun={runAi} />
+      ) : tool === "export" ? (
+        <ExportTool key={current.n} {...toolProps} imageId={id} />
       ) : (
         <CompareSlider
           title={title}

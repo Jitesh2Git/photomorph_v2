@@ -171,7 +171,7 @@ test("refused edits save nothing and say why", async ({ page }) => {
       .updateOne({ _id: `${userId}|edit-day` }, { $set: limit }),
   );
   await tool(page, "Rotate right").click();
-  await expect(main.getByText("You've reached today's limit for edits.")).toBeVisible();
+  await expect(main.getByText("You've reached today's limit for edits and exports.")).toBeVisible();
 
   await setCloudinaryUsage(80);
   await tool(page, "Rotate right").click();

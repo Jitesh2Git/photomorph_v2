@@ -26,8 +26,10 @@ const parseForm = (body: Buffer, contentType: string) =>
 
 export class CloudinaryStub {
   readonly assets = new Map<string, Asset>();
-  // The transformation of every preview the app asked for, and whether they fail.
+  // The transformation of every preview and export the app asked for, whether they fail, and
+  // how large an export is said to be.
   readonly previews: string[] = [];
+  exportBytes = 1_500_000;
   failPreviews = false;
   // AI edits: the transformation of every one, how the next ones end, and how many of the
   // 15 monthly background removals are used.
@@ -66,7 +68,11 @@ export class CloudinaryStub {
       const url = decodeURIComponent(route.request().url());
       const exists = [...this.assets.keys()].some((id) => url.includes(id));
       return exists && url.includes("/authenticated/s--")
-        ? route.fulfill({ contentType: "image/gif", body: PIXEL })
+        ? route.fulfill({
+            contentType: "image/gif",
+            headers: { "access-control-allow-origin": "*" },
+            body: PIXEL,
+          })
         : route.fulfill({ status: 404 });
     });
   };
@@ -145,7 +151,12 @@ export class CloudinaryStub {
     }
     if (this.failPreviews) return { status: 200, json: { eager: [{ status: "failed" }] } };
     this.previews.push(signed.eager ?? "");
-    return { status: 200, json: { eager: [{ transformation: signed.eager }] } };
+    return {
+      status: 200,
+      json: {
+        eager: [{ transformation: signed.eager, width: 80, height: 60, bytes: this.exportBytes }],
+      },
+    };
   };
 
   private delete = (ids: string[]) =>

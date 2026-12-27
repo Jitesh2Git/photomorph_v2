@@ -14,10 +14,10 @@ const LIMITS = {
   "upload-day-everyone": { max: 150, windowMs: DAY_MS },
   // Each check costs a Cloudinary Admin API call. Above `upload`, to allow for retries.
   "upload-check": { max: 45, windowMs: 10 * MINUTE_MS },
-  // ZIPs, and later exports. Counted in megabytes, not uses.
+  // ZIPs and exports. Counted in megabytes, not uses.
   "zip-mb-day": { max: 500, windowMs: DAY_MS },
   "zip-mb-day-everyone": { max: 1000, windowMs: DAY_MS },
-  // Basic edits, and later exports.
+  // Basic edits and exports.
   "edit-day": { max: 100, windowMs: DAY_MS },
   "edit-day-everyone": { max: 200, windowMs: DAY_MS },
   // AI edits, counted in what they cost at Cloudinary (transformations), not uses.
