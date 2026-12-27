@@ -176,7 +176,26 @@ Plan: `docs/plans/phase-2.md` (reviewed 2026-12-13; decision 0008: one Cloudinar
 
 ## Phase 3: Editor, transforms and versions
 
-Rough scope: before/after slider, embedded versions and timeline, chaining, basic edits and filters, AI transforms through signed server-built URLs, export.
+Plan: `docs/plans/phase-3.md` (reviewed 2026-12-27).
+
+**Done when:** every basic and AI edit works on a real photo, locally and on production; the timeline, going back, before/after and export work; failed AI edits leave nothing behind; other users can never reach an image; the limits and hard stop refuse edits; deletes remove AI files too; CI green; tag `v0.3.0`.
+
+- [x] 0. **Plan:** `docs/plans/phase-3.md` reviewed, open questions answered
+  - Note: AI results are saved as their own files, because Cloudinary charges an AI step again in every new URL that contains it. Daily limits for uploads and downloads go down to make room for AI edits. ZIP keeps the originals.
+  - Note: tested on the real account with one small photo: upscale, fill and background removal saved as new files in 2 to 5 seconds, and `explicit` with `eager` checks a basic edit.
+  - Note: `cloudinary_ai: { limit: 15 }` is the old Background Removal add-on's quota, separate from credits. It still showed 0 used right after one background removal, but the figure can be a day old: read it again in step 1.
+  - Gotcha: background removal of a JPG gives a JPG without transparency unless PNG is asked for.
+  - Gotcha: Cloudinary's library takes a `transformation` string as the name of a saved one. Use `raw_transformation`.
+- [ ] 1. **AI check on the real account:** all eight edits, large and unusual images, `cloudinary_ai`; decision 0010
+- [ ] 2. **Image versions:** setup step `008`, going back, deletes remove every file
+- [ ] 3. **Transforms:** the server table, saving basic edits, limits
+- [ ] 4. **Editor page:** before/after slider, timeline
+- [ ] 5. **Basic edits:** crop, rotate, flip, resize, filters
+- [ ] 6. **AI edits:** restore, upscale, background remove, AI limits
+- [ ] 7. **AI edits with a prompt:** fill, remove, recolor, object replace, background replace
+- [ ] 8. **Export:** format, quality, size
+- [ ] 9. **Editor e2e**
+- [ ] 10. **Phase review:** tag `v0.3.0`
 
 ## Phase 4: Credits and Stripe
 
