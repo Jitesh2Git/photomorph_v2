@@ -139,7 +139,11 @@ Plan: `docs/plans/phase-2.md` (reviewed 2026-12-13; decision 0008: one Cloudinar
   - Note: a retry after the file reached Cloudinary only repeats the check, so a file is never sent twice. Closing the tab during uploads asks first.
   - Note: tried in Chromium with real uploads: picker (PNG, HEIC, JPG), drop, paste, a refused GIF, a lost connection and its retry; deleting the account then removed every file. E2E answers the browser's Cloudinary request itself, so it covers failures only; successful uploads need the server stub planned for step 12.
   - Gotcha: Next.js runs a browser's server actions one at a time, so signing and checking queue up; only the file transfers run in parallel.
-- [ ] 6. **URL import**
+- [x] 6. **URL import**
+  - Note: `importImage({ url })` → `importFromUrl()` (`lib/uploads.ts`): the same hard stops and limits as an upload, then Cloudinary fetches the address itself (30-second limit) and its answer goes through the same check. Our server never downloads the file.
+  - Note: tried with real addresses: an image is saved under its file name; a web page, a missing image and an internal address are refused with one clear message.
+  - Gotcha: given text that isn't a web address, Cloudinary's library reads that file from our own server's disk and uploads it. So `importUrlSchema` and `uploadFromUrl` both accept only `http(s)`.
+  - Gotcha: a wrong production Cloudinary secret shows up as "Uploads are unavailable right now" and, in the Vercel logs, `Hard stop check "cloudinary_usage" failed: api_secret mismatch` (it happened at step 5). Fix it in Vercel, then redeploy.
 - [ ] 7. **Library grid:** thumbnails, pagination, details, filters
 - [ ] 8. **Organise:** albums, tags, favourites
 - [ ] 9. **Multi-select:** delete, ZIP in the browser

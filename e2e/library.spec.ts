@@ -44,4 +44,9 @@ test("the upload list explains what went wrong", async ({ page }) => {
 
   await page.getByRole("button", { name: "Clear list" }).click();
   await expect(list).toBeHidden();
+
+  // Not a web address: refused before the server is asked.
+  await page.getByLabel("Import from a web address").fill("/etc/passwd");
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  await expect(page.getByText("Use a full web address, starting with https://")).toBeVisible();
 });

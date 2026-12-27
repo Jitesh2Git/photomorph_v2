@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { finishUpload, startUpload, titleFromFileName } from "@/lib/uploads";
+import {
+  finishUpload,
+  importFromUrl,
+  startUpload,
+  titleFromFileName,
+  titleFromUrl,
+} from "@/lib/uploads";
 
 const userId = "a".repeat(24);
 const folder = `local/users/${userId}`;
@@ -8,6 +14,7 @@ const publicId = `${folder}/11111111-2222-4333-8444-555555555555`;
 const mocks = vi.hoisted(() => ({
   getAsset: vi.fn(),
   deleteAsset: vi.fn(),
+  uploadFromUrl: vi.fn(),
   getHardStop: vi.fn(),
   hasAdminCalls: vi.fn(),
   takeAdminCall: vi.fn(),
@@ -21,6 +28,7 @@ vi.mock("@/lib/db", () => ({ getClient: async () => ({}) }));
 vi.mock("@/lib/cloudinary", () => ({
   getAsset: mocks.getAsset,
   deleteAsset: mocks.deleteAsset,
+  uploadFromUrl: mocks.uploadFromUrl,
   userFolder: (id: string) => `local/users/${id}`,
   newPublicId: () => "new-id",
   signUpload: (id: string, newId: string) => ({ url: "https://upload", fields: { id, newId } }),
@@ -139,6 +147,46 @@ describe("finishUpload", () => {
     mocks.getAsset.mockRejectedValueOnce({ error: { http_code: 500, message: "SECRET" } });
     await expect(finishUpload(userId, publicId, "a.jpg")).rejects.toThrow("Could not read");
     expect(mocks.deleteAsset).not.toHaveBeenCalled();
+  });
+});
+
+describe("importFromUrl", () => {
+  const url = "https://example.com/beach%20day.jpg";
+  const imported = { ...asset, public_id: "new-id" };
+
+  it("saves the image under the address's name", async () => {
+    mocks.uploadFromUrl.mockResolvedValueOnce(imported);
+    expect(await importFromUrl(userId, url)).toEqual({ ok: true, imageId: "image-1" });
+    expect(mocks.uploadFromUrl).toHaveBeenCalledWith(userId, "new-id", url);
+    expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ title: "beach day" }));
+  });
+
+  it("asks Cloudinary for nothing at a limit", async () => {
+    mocks.takeFromLimit.mockResolvedValueOnce(false);
+    expect(await importFromUrl(userId, url)).toMatchObject({ ok: false });
+    expect(mocks.uploadFromUrl).not.toHaveBeenCalled();
+  });
+
+  it("explains an unusable address, and deletes a file over the limits", async () => {
+    mocks.uploadFromUrl.mockRejectedValueOnce({ http_code: 404 });
+    expect(await importFromUrl(userId, url)).toMatchObject({ ok: false });
+    mocks.uploadFromUrl.mockResolvedValueOnce({ ...imported, bytes: 10 * 1024 * 1024 + 1 });
+    expect(await importFromUrl(userId, url)).toMatchObject({ ok: false });
+    expect(mocks.deleteAsset).toHaveBeenCalledWith("new-id");
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+
+  it("cleans up after a timeout, and hides Cloudinary's error", async () => {
+    mocks.uploadFromUrl.mockRejectedValueOnce({ http_code: 499, message: "SECRET" });
+    await expect(importFromUrl(userId, url)).rejects.toThrow("Could not import");
+    expect(mocks.deleteAsset).toHaveBeenCalledWith("new-id");
+  });
+});
+
+describe("titleFromUrl", () => {
+  it("copes with addresses that have no name or bad encoding", () => {
+    expect(titleFromUrl("https://example.com/")).toBe("Untitled");
+    expect(titleFromUrl("https://example.com/100%.png?w=2")).toBe("100%");
   });
 });
 

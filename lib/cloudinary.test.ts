@@ -1,6 +1,13 @@
 import { v2 as cloudinary } from "cloudinary";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { deleteUserAssets, imageUrl, newPublicId, signUpload, userFolder } from "@/lib/cloudinary";
+import {
+  deleteUserAssets,
+  imageUrl,
+  newPublicId,
+  signUpload,
+  uploadFromUrl,
+  userFolder,
+} from "@/lib/cloudinary";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/env", () => ({
@@ -51,6 +58,16 @@ describe("signUpload", () => {
 
   it("refuses another user's folder", () => {
     expect(() => signUpload(userId, newPublicId(otherUserId))).toThrow("outside");
+  });
+});
+
+describe("uploadFromUrl", () => {
+  it("never passes on anything but a web address", () => {
+    const spy = vi.spyOn(cloudinary.uploader, "upload");
+    for (const bad of ["/etc/passwd", ".env.local", "file:///etc/passwd"]) {
+      expect(() => uploadFromUrl(userId, newPublicId(userId), bad)).toThrow("http(s)");
+    }
+    expect(spy).not.toHaveBeenCalled();
   });
 });
 

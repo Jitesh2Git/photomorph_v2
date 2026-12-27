@@ -1,6 +1,13 @@
 import "server-only";
 import { z } from "zod";
-import { deleteAsset, getAsset, newPublicId, signUpload, userFolder } from "@/lib/cloudinary";
+import {
+  deleteAsset,
+  getAsset,
+  newPublicId,
+  signUpload,
+  uploadFromUrl,
+  userFolder,
+} from "@/lib/cloudinary";
 import { getClient } from "@/lib/db";
 import { HARD_STOP_MESSAGES } from "@/lib/hard-stop-rules";
 import {
@@ -19,8 +26,8 @@ const refuse = (message: string): Refusal => ({ ok: false, message });
 
 const BUSY = "The app is busy right now. Try again in an hour.";
 
-// Before an upload: may this user upload now? If so, a signed form for one file.
-export const startUpload = async (userId: string) => {
+// May this user add an image now? Returns why not, or null. Counts towards the limits.
+const checkMayUpload = async (userId: string) => {
   const stop = await getHardStop();
   if (stop) return refuse(HARD_STOP_MESSAGES[stop]);
   if (!(await hasAdminCalls(ADMIN_CALLS_FOR_UPLOADS))) return refuse(BUSY);
@@ -34,6 +41,13 @@ export const startUpload = async (userId: string) => {
   if (!(await takeFromLimit("app", "upload-day-everyone"))) {
     return refuse("The app has reached today's upload limit. Try again tomorrow.");
   }
+  return null;
+};
+
+// Before an upload from the browser: a signed form for one file.
+export const startUpload = async (userId: string) => {
+  const refusal = await checkMayUpload(userId);
+  if (refusal) return refusal;
   return { ok: true as const, ...signUpload(userId, newPublicId(userId)) };
 };
 
@@ -47,8 +61,12 @@ const assetSchema = z.object({
   height: z.number().int().min(1),
 });
 
-const isNotFound = (error: unknown) =>
-  (error as { error?: { http_code?: number } } | null)?.error?.http_code === 404;
+// Cloudinary rejects with `{ error: { http_code } }` from the Admin API, and with
+// `{ http_code }` from the Upload API.
+const httpCode = (error: unknown) => {
+  const found = error as { http_code?: number; error?: { http_code?: number } } | null;
+  return found?.error?.http_code ?? found?.http_code;
+};
 const isDuplicate = (error: unknown) => (error as { code?: number } | null)?.code === 11000;
 
 // The file name without its extension, as a first title.
@@ -59,6 +77,46 @@ export const titleFromFileName = (fileName: string) =>
     .slice(0, MAX_TITLE_LENGTH)
     .trim() || "Untitled";
 
+const findSaved = async (userId: string, publicId: string) => {
+  await getClient();
+  return ImageModel.findOne({ ownerId: userId, publicId }, { _id: 1 }).lean();
+};
+
+// Checks what Cloudinary says about a file and saves it as an image, or deletes the file.
+const saveOrDelete = async (userId: string, publicId: string, found: unknown, title: string) => {
+  const asset = assetSchema.safeParse(found);
+  if (
+    !asset.success ||
+    asset.data.public_id !== publicId ||
+    asset.data.asset_folder !== userFolder(userId)
+  ) {
+    await deleteAsset(publicId).catch(() => {
+      throw new Error("Could not delete a refused upload from Cloudinary");
+    });
+    return refuse("Use a JPG, PNG, WebP or HEIC image up to 10 MB.");
+  }
+
+  const { format, bytes, width, height } = asset.data;
+  try {
+    await getClient();
+    const image = await ImageModel.create({
+      ownerId: userId,
+      publicId,
+      format,
+      bytes,
+      width,
+      height,
+      title,
+    });
+    return { ok: true as const, imageId: image._id.toString() };
+  } catch (error) {
+    // The same upload was finished twice at the same moment: the other one saved it.
+    const other = isDuplicate(error) ? await findSaved(userId, publicId) : null;
+    if (other) return { ok: true as const, imageId: other._id.toString() };
+    throw error;
+  }
+};
+
 // After an upload: checks the file on Cloudinary and saves it as an image, or deletes it.
 // Safe to repeat: finishing the same upload twice gives the same image.
 export const finishUpload = async (userId: string, publicId: string, fileName: string) => {
@@ -68,9 +126,7 @@ export const finishUpload = async (userId: string, publicId: string, fileName: s
     return refuse("Upload not found.");
   }
 
-  await getClient();
-  const findSaved = () => ImageModel.findOne({ ownerId: userId, publicId }, { _id: 1 }).lean();
-  const saved = await findSaved();
+  const saved = await findSaved(userId, publicId);
   if (saved) return { ok: true as const, imageId: saved._id.toString() };
 
   if (!(await takeFromLimit(userId, "upload-check"))) {
@@ -82,35 +138,46 @@ export const finishUpload = async (userId: string, publicId: string, fileName: s
   try {
     found = await getAsset(publicId);
   } catch (error) {
-    if (isNotFound(error)) return refuse("Upload not found.");
+    if (httpCode(error) === 404) return refuse("Upload not found.");
     // Not the original error: Cloudinary's can hold the API secret.
     throw new Error("Could not read the upload from Cloudinary");
   }
 
-  const asset = assetSchema.safeParse(found);
-  if (!asset.success || asset.data.public_id !== publicId || asset.data.asset_folder !== folder) {
-    await deleteAsset(publicId).catch(() => {
-      throw new Error("Could not delete a refused upload from Cloudinary");
-    });
-    return refuse("Use a JPG, PNG, WebP or HEIC image up to 10 MB.");
-  }
+  return saveOrDelete(userId, publicId, found, titleFromFileName(fileName));
+};
 
-  const { format, bytes, width, height } = asset.data;
+// The last part of the address, as a first title: ".../beach%20day.jpg" is "beach day".
+export const titleFromUrl = (url: string) => {
+  const name = new URL(url).pathname.split("/").pop() ?? "";
   try {
-    const image = await ImageModel.create({
-      ownerId: userId,
-      publicId,
-      format,
-      bytes,
-      width,
-      height,
-      title: titleFromFileName(fileName),
-    });
-    return { ok: true as const, imageId: image._id.toString() };
-  } catch (error) {
-    // The same upload was finished twice at the same moment: the other one saved it.
-    const other = isDuplicate(error) ? await findSaved() : null;
-    if (other) return { ok: true as const, imageId: other._id.toString() };
-    throw error;
+    return titleFromFileName(decodeURIComponent(name));
+  } catch {
+    return titleFromFileName(name); // Not valid %-encoding: use it as it is.
   }
+};
+
+// Imports an image from a web address already checked by importUrlSchema. Cloudinary's
+// answer comes straight to this server, so no second look through the Admin API.
+export const importFromUrl = async (userId: string, url: string) => {
+  const refusal = await checkMayUpload(userId);
+  if (refusal) return refusal;
+
+  const { href } = new URL(url);
+  const publicId = newPublicId(userId);
+  let found: unknown;
+  try {
+    found = await uploadFromUrl(userId, publicId, href);
+  } catch (error) {
+    // Cloudinary couldn't fetch the address, or what it found isn't an allowed image.
+    if ([400, 404].includes(httpCode(error) ?? 0)) {
+      return refuse(
+        "No usable image at this address. It must open a JPG, PNG, WebP or HEIC image up to 10 MB.",
+      );
+    }
+    // It may have arrived after a timeout, so remove it if it's there.
+    await deleteAsset(publicId).catch(() => {});
+    // Not the original error: Cloudinary's can hold the API secret.
+    throw new Error("Could not import an image through Cloudinary");
+  }
+  return saveOrDelete(userId, publicId, found, titleFromUrl(href));
 };

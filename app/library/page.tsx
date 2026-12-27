@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import ImportForm from "@/components/library/import-form";
 import Uploader from "@/components/library/uploader";
 import { getClient } from "@/lib/db";
 import { getUserId } from "@/lib/session";
@@ -19,6 +20,7 @@ const LibraryContent = async () => {
   return (
     <>
       <Uploader />
+      <ImportForm />
       <p className="text-muted-foreground">
         {count === 0
           ? "No images yet."

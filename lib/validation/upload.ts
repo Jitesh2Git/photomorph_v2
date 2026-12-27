@@ -28,3 +28,22 @@ export const completeUploadSchema = z.object({
   publicId: z.string().min(1).max(200),
   fileName: z.string().max(1000),
 });
+
+export const importUrlSchema = z.object({
+  url: z
+    .string()
+    .trim()
+    .min(1, "Paste an image address")
+    .max(2000, "This address is too long")
+    .refine(
+      (text) => {
+        const url = URL.canParse(text) ? new URL(text) : null;
+        if (!url) return false;
+        // No "user:password@" part: it would be passed on to Cloudinary.
+        return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password;
+      },
+      { message: "Use a full web address, starting with https://" },
+    ),
+});
+
+export type ImportUrlValues = z.infer<typeof importUrlSchema>;
