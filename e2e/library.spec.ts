@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { setCloudinaryUsage } from "./app-state";
 import { seedImages, signUp } from "./helpers";
 
 test("the library needs a session", async ({ page }) => {
@@ -143,4 +144,41 @@ test("favourites, tags and albums organise the library", async ({ page }) => {
   await expect(page).toHaveURL("/library");
   await expect(grid.getByText("4 images")).toBeVisible();
   await expect(grid.getByRole("link", { name: "Holidays" })).toBeHidden();
+});
+
+test("selected images download as a ZIP", async ({ page }) => {
+  await setCloudinaryUsage(10); // Without a reading, downloads are paused.
+  const pixel = Buffer.from("R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==", "base64");
+  await page.route("https://res.cloudinary.com/**", (route) =>
+    route.fulfill({
+      contentType: "image/gif",
+      headers: { "access-control-allow-origin": "*" },
+      body: pixel,
+    }),
+  );
+  await seedImages(await signUp(page, "Select User"), 22);
+  await page.goto("/library", { waitUntil: "networkidle" });
+  const grid = page.getByRole("region", { name: "Your images" });
+
+  await grid.getByRole("button", { name: "Select images" }).click();
+  const download = grid.getByRole("button", { name: "Download ZIP" });
+  await expect(download).toBeDisabled();
+  await grid.getByRole("button", { name: "Select all on this page" }).click();
+  await expect(grid.getByText("22 selected")).toBeVisible();
+  await expect(grid.getByText("A ZIP can hold up to 20 images.")).toBeVisible();
+  await expect(download).toBeDisabled();
+
+  await grid.getByRole("button", { name: "Image 1", exact: true }).click();
+  await grid.getByRole("button", { name: "Image 2", exact: true }).click();
+  await expect(grid.getByText("20 selected")).toBeVisible();
+  const started = page.waitForEvent("download");
+  await download.click();
+  expect((await started).suggestedFilename()).toBe("photomorph.zip");
+
+  await grid.getByRole("button", { name: "Delete selected" }).click();
+  const question = page.getByRole("alertdialog");
+  await expect(question.getByText("Delete 20 images?")).toBeVisible();
+  await question.getByRole("button", { name: "Cancel" }).click();
+  await grid.getByRole("button", { name: "Done" }).click();
+  await expect(grid.getByText("22 images")).toBeVisible();
 });

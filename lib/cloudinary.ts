@@ -84,6 +84,16 @@ export const getAsset = (publicId: string) =>
 export const deleteAsset = (publicId: string) =>
   cloudinary.uploader.destroy(publicId, { type: DELIVERY_TYPE, invalidate: true });
 
+// Admin API: one call for up to 100 files. Returns the ones that are gone, including any
+// that were already.
+export const deleteAssets = async (publicIds: string[]) => {
+  const { deleted } = (await cloudinary.api.delete_resources(publicIds, {
+    type: DELIVERY_TYPE,
+    invalidate: true,
+  })) as { deleted: Record<string, string> };
+  return publicIds.filter((id) => deleted[id] === "deleted" || deleted[id] === "not_found");
+};
+
 // Admin API: one call. Deletes a batch of the user's files, and returns a cursor for the
 // next call while there are more.
 export const deleteUserAssets = async (userId: string, cursor?: string) => {

@@ -25,6 +25,7 @@
     "@vercel/functions": "4.0.0",
     "better-auth": "1.7.30",
     "class-variance-authority": "^0.7.1",
+    "client-zip": "2.6.0",
     "cloudinary": "2.12.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.91.0",

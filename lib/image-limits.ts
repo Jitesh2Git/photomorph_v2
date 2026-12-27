@@ -7,5 +7,9 @@ export const MAX_TITLE_LENGTH = 255;
 export const MAX_TAGS = 20;
 export const MAX_TAG_LENGTH = 30;
 export const MAX_ALBUM_NAME_LENGTH = 50;
+// How many selected images one request may delete (also Cloudinary's own limit), and
+// how many go in one ZIP. App-only: no validator repeats them.
+export const MAX_DELETE = 100;
+export const MAX_ZIP = 20;
 // Only checked in lib/albums.ts: enough for anyone, and it keeps the page short.
 export const MAX_ALBUMS = 50;

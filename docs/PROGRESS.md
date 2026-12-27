@@ -154,7 +154,11 @@ Plan: `docs/plans/phase-2.md` (reviewed 2026-12-13; decision 0008: one Cloudinar
   - Note: tags are typed with commas and saved lowercase, each once. Up to 50 albums per user (`MAX_ALBUMS`), checked only in the app. Deleting an album keeps its images.
   - Note: `ConfirmDelete` replaces step 7's `DeleteImage`, so images and albums share one "are you sure?" dialog. The grid's first five thumbnails load at once (Next.js's LCP warning).
   - Gotcha: Playwright matches names by part: "Image 1" also finds "Favourite Image 1". Use `exact: true`.
-- [ ] 9. **Multi-select:** delete, ZIP in the browser
+- [x] 9. **Multi-select:** delete, ZIP in the browser
+  - Note: only images on the current page can be selected, so nobody deletes one they can't see. Bulk delete is one Admin API call for up to 100 files (`deleteAssets`), counted in the hourly budget; if Cloudinary deletes only some, only those leave MongoDB.
+  - Note: the ZIP is made in the browser (`lib/zip.ts`, `client-zip`) from signed originals, up to 20 images. Downloads use Cloudinary credits, so they have the hard stop and daily limits: 1,000 MB per user and 2,000 MB for everyone (`takeFromLimit` can now count an amount).
+  - Note: checked with real files: PNG, JPG and HEIC come out of the ZIP byte for byte the same, and a bulk delete leaves nothing on Cloudinary.
+  - Note: the e2e `signUp` helper clears Better Auth's rate limits first, so any number of tests can sign up.
 - [ ] 10. **Avatar**
 - 11. **Account clean-up:** moved to step 4b
 - [ ] 12. **Library e2e**
