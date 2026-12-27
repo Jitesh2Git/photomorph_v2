@@ -23,20 +23,26 @@ export const userFolder = (userId: string) => {
 
 export const newPublicId = (userId: string) => `${userFolder(userId)}/${randomUUID()}`;
 
-// Everything the browser needs to upload one file straight to Cloudinary. It must send
-// `fields` unchanged: they're all covered by the signature, which lasts an hour.
-export const signUpload = (userId: string, publicId: string) => {
+// What every upload is held to, whether the browser or this server sends it.
+const uploadParams = (userId: string, publicId: string) => {
   const folder = userFolder(userId);
   if (!publicId.startsWith(`${folder}/`)) throw new Error("publicId is outside the user's folder");
-
-  const params = {
+  return {
     allowed_formats: ALLOWED_FORMATS.join(","),
     asset_folder: folder,
     // One file per signature: it can't replace an image that was already checked.
     overwrite: false,
     public_id: publicId,
-    timestamp: Math.floor(Date.now() / 1000),
     type: DELIVERY_TYPE,
+  };
+};
+
+// Everything the browser needs to upload one file straight to Cloudinary. It must send
+// `fields` unchanged: they're all covered by the signature, which lasts an hour.
+export const signUpload = (userId: string, publicId: string) => {
+  const params = {
+    ...uploadParams(userId, publicId),
+    timestamp: Math.floor(Date.now() / 1000),
   };
   return {
     url: `https://api.cloudinary.com/v1_1/${env.CLOUDINARY_CLOUD_NAME}/image/upload`,
@@ -46,6 +52,19 @@ export const signUpload = (userId: string, publicId: string) => {
       signature: cloudinary.utils.api_sign_request(params, env.CLOUDINARY_API_SECRET),
     },
   };
+};
+
+// Cloudinary fetches the image from `url` itself; this server never downloads it.
+// The check matters: given anything but a web address, Cloudinary's library reads a file
+// of that name from this server's disk and uploads it.
+export const uploadFromUrl = (userId: string, publicId: string, url: string) => {
+  if (!/^https?:\/\//.test(url)) throw new Error("Only http(s) addresses can be imported");
+  const { allowed_formats, ...params } = uploadParams(userId, publicId);
+  return cloudinary.uploader.upload(url, {
+    ...params,
+    allowed_formats: allowed_formats.split(","),
+    timeout: 30_000,
+  });
 };
 
 // A signed URL that works only for exactly this image and transformation.
