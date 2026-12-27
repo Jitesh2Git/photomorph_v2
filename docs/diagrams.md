@@ -1,6 +1,6 @@
 # PhotoMorph v2: architecture diagrams
 
-Locked on 2026-12-13, updated for decision 0006 (no Arcjet) (see `LOCKED.md`). Viewer page with copy buttons: https://claude.ai/artifact/VjLCZW6yu1zNRzEq7WZCsd (private).
+Locked on 2026-12-13, updated for decision 0006 (no Arcjet) and after Phase 2 (see `LOCKED.md`). Viewer page with copy buttons: https://claude.ai/artifact/VjLCZW6yu1zNRzEq7WZCsd (private).
 
 **Importing into Excalidraw:** More tools → **Mermaid to Excalidraw**. Paste one block at a time, because Excalidraw takes one diagram per paste. Flowcharts, sequence diagrams and class diagrams become editable shapes.
 
@@ -49,7 +49,7 @@ flowchart LR
   atlas[("Atlas M0<br/>users, images, credit_ledger, rate_limits, ...")]
   subgraph cld["Cloudinary"]
     upload["Upload API"]
-    cdn["CDN<br/>signed derived URLs"]
+    cdn["CDN<br/>signed URLs only, originals too"]
     admin["Admin API<br/>usage, delete"]
   end
   stripe["Stripe test mode<br/>hosted checkout"]
@@ -93,6 +93,7 @@ flowchart TB
   end
   dev --> dbdev
   e2e --> dbtest
+  e2e --> stub["Stand-in for Cloudinary<br/>127.0.0.1:3101, fake keys"]
   mongo --- dbdev
   mongo --- dbtest
   dev -.-> envl
@@ -128,7 +129,7 @@ classDiagram
     string name
     string email unique
     bool emailVerified
-    string image
+    string image Cloudinary name of the picture
     string username unique
     int credits min 0
     Date createdAt
@@ -171,7 +172,8 @@ classDiagram
   }
   class albums {
     ObjectId ownerId
-    string name
+    string name unique per owner
+    Date createdAt
   }
   class likes {
     ObjectId userId
@@ -194,10 +196,17 @@ classDiagram
     Date createdAt
   }
   class app_state {
-    string _id cloudinary_usage
+    string _id cloudinary_usage_atlas_storage_admin_api
     number value
     Date checkedAt
     Date nextCheckAt
+    Date windowStart
+    int calls
+  }
+  class user_rate_limits {
+    string _id userId_and_action
+    int count
+    Date expiresAt TTL
   }
   class rate_limits {
     string key unique ip_and_path
@@ -219,6 +228,7 @@ classDiagram
   images "1" --> "*" likes
   users "1" --> "*" recipes
   users "1" --> "*" credit_ledger
+  users "1" --> "*" user_rate_limits
 ```
 
 ## 6. Request guard chain (every server action and route)
@@ -263,6 +273,7 @@ sequenceDiagram
     A-->>U: error
   end
   Note over U,C: URL import: the server calls the Upload API with the URL, Cloudinary fetches it, then the same checks
+  Note over U,D: Profile picture: the same steps, but it sets users.image and deletes the old file
 ```
 
 ## 8. AI transform with credits
@@ -330,10 +341,16 @@ flowchart LR
     c1["Cloudinary usage<br/>Admin usage API, cached in app_state"]
     c2["Atlas storage<br/>dbStats, cached"]
     c3["Per user<br/>credits, rate limits in MongoDB"]
+    c4["Cloudinary Admin API<br/>calls this hour, counted in app_state"]
+    c5["Everyone together, per day<br/>300 uploads, 2,000 MB of ZIP downloads"]
   end
-  c1 -- "80% or more" --> stop1["Stop uploads, URL import, AI<br/>banner for everyone"]
+  c1 -- "80% or more" --> stop1["Stop uploads, URL import, ZIP downloads, AI<br/>banner for everyone"]
   c2 -- "450 MB of 512 MB" --> stop2["Stop new images"]
+  c1 -- "no reading for 24 hours" --> stop4["Stop too, until it can be read"]
+  c2 -- "no reading for 24 hours" --> stop4
   c3 -- "too low / too fast" --> stop3["Refuse with a clear message"]
+  c4 -- "400 of 500: uploads, 480: the rest" --> stop3
+  c5 -- "reached" --> stop3
 ```
 
 ## 11. CI and deploy

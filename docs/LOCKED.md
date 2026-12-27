@@ -39,6 +39,9 @@ Transformation costs on Cloudinary (in transformations, 1,000 = 1 credit): gener
 ## Limits in the app
 
 - **Images:** up to **10 MB**; JPG, PNG, WebP, HEIC. Checked on the server after upload (wrong ones are deleted).
+- **Uploads and imports:** 30 per 10 minutes and 100 a day per user, 300 a day for everyone. The shared daily limits exist because Cloudinary's usage figure can be a day old.
+- **ZIP download:** up to 20 images; 1,000 MB a day per user, 2,000 MB for everyone (downloads use Cloudinary credits too).
+- **Library:** delete up to 100 images at once; 50 albums per user; 20 tags per image.
 - **Batch:** one transform or recipe on up to **10 images**.
 - **Visibility:** every image is private by default.
 
