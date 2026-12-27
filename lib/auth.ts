@@ -1,6 +1,6 @@
 import "server-only";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { betterAuth } from "better-auth/minimal";
 import { nextCookies } from "better-auth/next-js";
 import { username } from "better-auth/plugins/username";
@@ -37,6 +37,15 @@ const createAuth = (client: MongoClient) =>
           }
         },
       },
+    },
+    hooks: {
+      // Better Auth would let anyone set their picture to any address, at sign-up or later.
+      // Only lib/avatars.ts sets it, after checking the uploaded file.
+      before: createAuthMiddleware(async (ctx) => {
+        if (ctx.body && typeof ctx.body === "object" && "image" in ctx.body) {
+          throw new APIError("BAD_REQUEST", { message: "The picture can't be set this way" });
+        }
+      }),
     },
     // Limits requests per IP and path, counted in MongoDB (rate_limits) so every
     // server instance shares the count. Better Auth only turns it on in

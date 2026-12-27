@@ -30,6 +30,8 @@ vi.mock("@/lib/cloudinary", () => ({
   deleteAsset: mocks.deleteAsset,
   uploadFromUrl: mocks.uploadFromUrl,
   userFolder: (id: string) => `local/users/${id}`,
+  isImageId: (id: string, name: string) =>
+    new RegExp(`^local/users/${id}/[0-9a-f-]{36}$`).test(name),
   newPublicId: () => "new-id",
   signUpload: (id: string, newId: string) => ({ url: "https://upload", fields: { id, newId } }),
 }));
@@ -124,7 +126,11 @@ describe("finishUpload", () => {
 
   it("never touches another user's upload", async () => {
     const theirs = publicId.replace(userId, "b".repeat(24));
-    for (const id of [theirs, `${folder}/avatar`, `${folder}/../x`]) {
+    for (const id of [
+      theirs,
+      `${folder}/avatar-11111111-2222-4333-8444-555555555555`,
+      `${folder}/../x`,
+    ]) {
       expect(await finishUpload(userId, id, "a.jpg")).toMatchObject({ ok: false });
     }
     expect(mocks.getAsset).not.toHaveBeenCalled();

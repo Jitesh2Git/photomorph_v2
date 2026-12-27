@@ -159,7 +159,10 @@ Plan: `docs/plans/phase-2.md` (reviewed 2026-12-13; decision 0008: one Cloudinar
   - Note: the ZIP is made in the browser (`lib/zip.ts`, `client-zip`) from signed originals, up to 20 images. Downloads use Cloudinary credits, so they have the hard stop and daily limits: 1,000 MB per user and 2,000 MB for everyone (`takeFromLimit` can now count an amount).
   - Note: checked with real files: PNG, JPG and HEIC come out of the ZIP byte for byte the same, and a bulk delete leaves nothing on Cloudinary.
   - Note: the e2e `signUp` helper clears Better Auth's rate limits first, so any number of tests can sign up.
-- [ ] 10. **Avatar**
+- [x] 10. **Avatar**
+  - Note: `lib/avatars.ts`; the same signed upload and check as library images. `users.image` holds the file's Cloudinary name, not an address, and `avatarUrl()` signs it only if it's one of that user's own pictures.
+  - Note: changed from the plan: each picture gets a new name (`avatar-<uuid>`) and the old file is deleted, instead of overwriting `avatar`. A signed form lasts an hour, so overwriting would let someone swap in a file after the check.
+  - Gotcha: Better Auth accepts any `image` address at sign-up and in `update-user`. A `before` hook in `lib/auth.ts` refuses it; only `lib/avatars.ts` sets the picture, through Better Auth's internal adapter.
 - 11. **Account clean-up:** moved to step 4b
 - [ ] 12. **Library e2e**
 - [ ] 13. **Phase review:** tag `v0.2.0`

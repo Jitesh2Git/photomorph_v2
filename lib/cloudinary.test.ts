@@ -94,3 +94,19 @@ describe("deleteUserAssets", () => {
     expect(spy.mock.calls[1]?.[1]).toMatchObject({ next_cursor: "more" });
   });
 });
+
+describe("isImageId and isAvatarId", () => {
+  const mine = "a".repeat(24);
+  const theirs = "b".repeat(24);
+
+  it("accept only the names made for that user", async () => {
+    const { isAvatarId, isImageId, newAvatarId, newPublicId } = await import("@/lib/cloudinary");
+    const image = newPublicId(mine);
+    const avatar = newAvatarId(mine);
+    expect([isImageId(mine, image), isAvatarId(mine, avatar)]).toEqual([true, true]);
+    expect([isImageId(mine, avatar), isAvatarId(mine, image)]).toEqual([false, false]);
+    expect([isImageId(theirs, image), isAvatarId(theirs, avatar)]).toEqual([false, false]);
+    const detour = newPublicId(theirs).replace(theirs, `${mine}/../${theirs}`);
+    expect(isImageId(mine, detour)).toBe(false);
+  });
+});

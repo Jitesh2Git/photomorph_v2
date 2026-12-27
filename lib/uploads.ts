@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   deleteAsset,
   getAsset,
+  isImageId,
   newPublicId,
   signUpload,
   uploadFromUrl,
@@ -45,10 +46,10 @@ const checkMayUpload = async (userId: string) => {
 };
 
 // Before an upload from the browser: a signed form for one file.
-export const startUpload = async (userId: string) => {
+export const startUpload = async (userId: string, publicId = newPublicId(userId)) => {
   const refusal = await checkMayUpload(userId);
   if (refusal) return refusal;
-  return { ok: true as const, ...signUpload(userId, newPublicId(userId)) };
+  return { ok: true as const, ...signUpload(userId, publicId) };
 };
 
 // What the uploaded file really is, as Cloudinary reports it.
@@ -82,21 +83,43 @@ const findSaved = async (userId: string, publicId: string) => {
   return ImageModel.findOne({ ownerId: userId, publicId }, { _id: 1 }).lean();
 };
 
-// Checks what Cloudinary says about a file and saves it as an image, or deletes the file.
-const saveOrDelete = async (userId: string, publicId: string, found: unknown, title: string) => {
+// Checks what Cloudinary says about a file, and deletes the file if it breaks the rules.
+const checkOrDelete = async (userId: string, publicId: string, found: unknown) => {
   const asset = assetSchema.safeParse(found);
   if (
-    !asset.success ||
-    asset.data.public_id !== publicId ||
-    asset.data.asset_folder !== userFolder(userId)
+    asset.success &&
+    asset.data.public_id === publicId &&
+    asset.data.asset_folder === userFolder(userId)
   ) {
-    await deleteAsset(publicId).catch(() => {
-      throw new Error("Could not delete a refused upload from Cloudinary");
-    });
-    return refuse("Use a JPG, PNG, WebP or HEIC image up to 10 MB.");
+    return { ok: true as const, asset: asset.data };
   }
+  await deleteAsset(publicId).catch(() => {
+    throw new Error("Could not delete a refused upload from Cloudinary");
+  });
+  return refuse("Use a JPG, PNG, WebP or HEIC image up to 10 MB.");
+};
 
-  const { format, bytes, width, height } = asset.data;
+// Looks up an uploaded file on Cloudinary and checks it. The caller makes sure that
+// `publicId` is a name this app could have signed for this user.
+export const checkUploaded = async (userId: string, publicId: string) => {
+  if (!(await takeFromLimit(userId, "upload-check"))) {
+    return refuse("You're uploading very fast. Try again in a few minutes.");
+  }
+  if (!(await takeAdminCall(ADMIN_CALLS_FOR_UPKEEP))) return refuse(BUSY);
+
+  let found: unknown;
+  try {
+    found = await getAsset(publicId);
+  } catch (error) {
+    if (httpCode(error) === 404) return refuse("Upload not found.");
+    // Not the original error: Cloudinary's can hold the API secret.
+    throw new Error("Could not read the upload from Cloudinary");
+  }
+  return checkOrDelete(userId, publicId, found);
+};
+
+const saveImage = async (userId: string, asset: z.infer<typeof assetSchema>, title: string) => {
+  const { public_id: publicId, format, bytes, width, height } = asset;
   try {
     await getClient();
     const image = await ImageModel.create({
@@ -120,30 +143,17 @@ const saveOrDelete = async (userId: string, publicId: string, found: unknown, ti
 // After an upload: checks the file on Cloudinary and saves it as an image, or deletes it.
 // Safe to repeat: finishing the same upload twice gives the same image.
 export const finishUpload = async (userId: string, publicId: string, fileName: string) => {
-  const folder = userFolder(userId);
   // Only a name this app could have signed for this user.
-  if (!publicId.startsWith(`${folder}/`) || !/\/[0-9a-f-]{36}$/.test(publicId)) {
+  if (!isImageId(userId, publicId)) {
     return refuse("Upload not found.");
   }
 
   const saved = await findSaved(userId, publicId);
   if (saved) return { ok: true as const, imageId: saved._id.toString() };
 
-  if (!(await takeFromLimit(userId, "upload-check"))) {
-    return refuse("You're uploading very fast. Try again in a few minutes.");
-  }
-  if (!(await takeAdminCall(ADMIN_CALLS_FOR_UPKEEP))) return refuse(BUSY);
-
-  let found: unknown;
-  try {
-    found = await getAsset(publicId);
-  } catch (error) {
-    if (httpCode(error) === 404) return refuse("Upload not found.");
-    // Not the original error: Cloudinary's can hold the API secret.
-    throw new Error("Could not read the upload from Cloudinary");
-  }
-
-  return saveOrDelete(userId, publicId, found, titleFromFileName(fileName));
+  const checked = await checkUploaded(userId, publicId);
+  if (!checked.ok) return checked;
+  return saveImage(userId, checked.asset, titleFromFileName(fileName));
 };
 
 // The last part of the address, as a first title: ".../beach%20day.jpg" is "beach day".
@@ -179,5 +189,7 @@ export const importFromUrl = async (userId: string, url: string) => {
     // Not the original error: Cloudinary's can hold the API secret.
     throw new Error("Could not import an image through Cloudinary");
   }
-  return saveOrDelete(userId, publicId, found, titleFromUrl(href));
+  const checked = await checkOrDelete(userId, publicId, found);
+  if (!checked.ok) return checked;
+  return saveImage(userId, checked.asset, titleFromUrl(href));
 };
