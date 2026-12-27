@@ -1,8 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
-import { ObjectId } from "mongodb";
 import { setCloudinaryUsage } from "./app-state";
 import { CloudinaryStub } from "./cloudinary-stub";
-import { seedImages, signUp, withDb } from "./helpers";
+import { imageOf, openEditor, swapForAnothers, withDb } from "./helpers";
 
 // Basic edits, from the panels to the saved version, against a stand-in for Cloudinary.
 const stub = new CloudinaryStub();
@@ -16,33 +15,13 @@ test.beforeEach(async () => {
   await setCloudinaryUsage(0);
 });
 
-const imageOf = (id: string) =>
-  withDb((db) => db.collection("images").findOne({ _id: new ObjectId(id) }));
-
-// A new user with one image of 800 × 600, in the editor.
-const openEditor = async (page: Page, name: string) => {
-  await stub.connect(page);
-  const email = await signUp(page, name);
-  await seedImages(email, 1);
-  const image = await withDb(async (db) => {
-    const user = await db.collection("users").findOne({ email });
-    return db.collection("images").findOne({ ownerId: user?._id });
-  });
-  if (!image) throw new Error("No image");
-  const publicId = image.publicId as string;
-  stub.assets.set(publicId, { public_id: publicId, asset_folder: "", format: "jpg", bytes: 1 });
-  const id = image._id.toString();
-  await page.goto(`/library/${id}`, { waitUntil: "networkidle" });
-  return { id, userId: String(image.ownerId) };
-};
-
 const newest = (page: Page) =>
   page.getByRole("region", { name: "Versions" }).getByRole("listitem").first();
 const tool = (page: Page, name: string) =>
   page.getByRole("region", { name: "Edits" }).getByRole("button", { name });
 
 test("basic edits are saved one on top of the other", async ({ page }) => {
-  const { id } = await openEditor(page, "Edits User");
+  const { id } = await openEditor(page, stub, "Edits User");
 
   await tool(page, "Rotate right").click();
   await expect(newest(page)).toContainText("Rotate 90°");
@@ -121,7 +100,7 @@ test("basic edits are saved one on top of the other", async ({ page }) => {
 });
 
 test("an edit of an older version keeps the newer ones", async ({ page }) => {
-  const { id } = await openEditor(page, "Branch User");
+  const { id } = await openEditor(page, stub, "Branch User");
   await tool(page, "Rotate right").click();
   await expect(newest(page)).toContainText("Version 2");
   await page.getByRole("button", { name: "Go to this version (1)" }).click();
@@ -134,7 +113,7 @@ test("an edit of an older version keeps the newer ones", async ({ page }) => {
 });
 
 test("refused edits save nothing and say why", async ({ page }) => {
-  const { id, userId } = await openEditor(page, "Refused User");
+  const { id, userId } = await openEditor(page, stub, "Refused User");
   const main = page.getByRole("main");
 
   stub.failPreviews = true;
@@ -149,20 +128,11 @@ test("refused edits save nothing and say why", async ({ page }) => {
   stub.failPreviews = false;
 
   // Another user's image: the browser sends its id instead of the user's own.
-  const other = await withDb((db) =>
-    db.collection("images").findOne({ ownerId: { $ne: new ObjectId(userId) } }),
-  );
-  if (!other) throw new Error("No other user's image");
-  const otherId = other._id.toString();
-  const swap = `**/library/${id}`;
-  await page.route(swap, (route) => {
-    const body = route.request().postData();
-    return route.continue(body ? { postData: body.replaceAll(id, otherId) } : {});
-  });
+  const other = await swapForAnothers(page, id, userId);
   await tool(page, "Rotate right").click();
   await expect(main.getByText("Image not found.")).toBeVisible();
-  expect((await imageOf(otherId))?.versions).toHaveLength(other.versions.length);
-  await page.unroute(swap);
+  expect((await imageOf(String(other._id)))?.versions).toHaveLength(other.versions.length);
+  await page.unroute(`**/library/${id}`);
 
   const limit = { count: 100, expiresAt: new Date(Date.now() + 60_000) };
   await withDb((db) =>

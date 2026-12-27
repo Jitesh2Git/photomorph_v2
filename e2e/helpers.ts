@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 import { type Db, MongoClient, ObjectId } from "mongodb";
+import type { CloudinaryStub } from "./cloudinary-stub";
 import { E2E_MONGODB_URI } from "./test-env";
 
 export const withDb = async <Result>(work: (db: Db) => Promise<Result>) => {
@@ -83,3 +84,37 @@ export const seedImages = (email: string, count: number) =>
     });
     await db.collection("images").insertMany(images);
   });
+
+export const imageOf = (id: string) =>
+  withDb((db) => db.collection("images").findOne({ _id: new ObjectId(id) }));
+
+// A new user with one photo of 800 × 600 on the stand-in, in the editor.
+export const openEditor = async (page: Page, stub: CloudinaryStub, name: string) => {
+  await stub.connect(page);
+  const email = await signUp(page, name);
+  await seedImages(email, 1);
+  const image = await withDb(async (db) => {
+    const user = await db.collection("users").findOne({ email });
+    return db.collection("images").findOne({ ownerId: user?._id });
+  });
+  if (!image) throw new Error("No image");
+  const publicId = image.publicId as string;
+  stub.assets.set(publicId, { public_id: publicId, asset_folder: "", format: "jpg", bytes: 1 });
+  const id = image._id.toString();
+  await page.goto(`/library/${id}`, { waitUntil: "networkidle" });
+  return { id, userId: String(image.ownerId) };
+};
+
+// From now on, the editor's requests name another user's image instead of the user's own.
+// Returns that image.
+export const swapForAnothers = async (page: Page, id: string, userId: string) => {
+  const other = await withDb((db) =>
+    db.collection("images").findOne({ ownerId: { $ne: new ObjectId(userId) } }),
+  );
+  if (!other) throw new Error("No other user's image");
+  await page.route(`**/library/${id}`, (route) => {
+    const body = route.request().postData();
+    return route.continue(body ? { postData: body.replaceAll(id, String(other._id)) } : {});
+  });
+  return other;
+};
