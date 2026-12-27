@@ -166,9 +166,15 @@ classDiagram
     int n
     string op
     object params
-    string transformation
+    string transformation basic edits on its file
     int cost
     Date createdAt
+    int parent
+    string publicId AI result file
+    int width
+    int height
+    string format
+    int bytes
   }
   class albums {
     ObjectId ownerId
@@ -276,34 +282,39 @@ sequenceDiagram
   Note over U,D: Profile picture: the same steps, but it sets users.image and deletes the old file
 ```
 
-## 8. AI transform with credits
+## 8. AI edit, saved as a file
+
+Decision 0010. The credits (marked Phase 4) aren't built yet.
 
 ```mermaid
 sequenceDiagram
   actor U as Browser
-  participant A as Server action applyTransform
+  participant A as Server action runAiEditAction
   participant D as MongoDB
   participant C as Cloudinary
 
-  U->>A: applyTransform(imageId, op, params)
-  A->>D: per-user rate limit
+  U->>A: image id, version, op, params
   A->>D: load image where ownerId = session user
-  A->>A: cost from the server table, chain = last version + new step
-  A->>D: credits at least cost? Cloudinary under 80%?
-  alt not enough credits or hard stop
-    A-->>U: error, nothing charged
+  A->>A: cost and transformation from the server table
+  A->>D: hard stop? daily limits left?
+  A->>D: Phase 4: enough credits?
+  alt refused
+    A-->>U: error, nothing sent to Cloudinary
   end
-  A->>A: build the signed derived URL (strict transformations)
-  A->>C: GET the derived image
-  alt Cloudinary failed
-    A-->>U: error, nothing charged
+  A->>C: upload(signed URL of the version, transformation) as edit-uuid
+  alt slow (pending or timeout)
+    loop every 5 seconds, up to 100 in all
+      A->>C: is the file there?
+    end
+  end
+  alt failed, too late or breaks the rules
+    A->>C: delete the file
+    A-->>U: error, no version saved
   else success
-    A->>D: transaction start
-    A->>D: users.updateOne(credits gte cost, inc -cost)
-    A->>D: credit_ledger.insert(transform, -cost)
-    A->>D: images.push(version n+1)
-    A->>D: commit (abort if the balance was spent meanwhile)
-    A-->>U: new version, signed URL, new balance
+    A->>D: images.push(version n+1 with its own file)
+    A->>D: Phase 4: same transaction, credits -cost and credit_ledger
+    Note over A,C: image gone meanwhile? the file is deleted
+    A-->>U: new version, signed preview URL
   end
 ```
 
@@ -342,15 +353,17 @@ flowchart LR
     c2["Atlas storage<br/>dbStats, cached"]
     c3["Per user<br/>credits, rate limits in MongoDB"]
     c4["Cloudinary Admin API<br/>calls this hour, counted in app_state"]
-    c5["Everyone together, per day<br/>150 uploads, 1,000 MB of downloads, 200 basic edits"]
+    c5["Everyone together, per day<br/>150 uploads, 1,000 MB of downloads, 200 basic edits and exports,<br/>1,000 transformations of AI edits, 3 background edits"]
+    c6["Background removal add-on<br/>used this month, asked before each edit"]
   end
-  c1 -- "80% or more" --> stop1["Stop uploads, URL import, ZIP downloads, AI<br/>banner for everyone"]
-  c2 -- "450 MB of 512 MB" --> stop2["Stop new images"]
+  c1 -- "80% or more" --> stop1["Stop uploads, URL import, downloads, all edits<br/>banner for everyone"]
+  c2 -- "450 MB of 512 MB" --> stop2["Stop new images and edits"]
   c1 -- "no reading for 24 hours" --> stop4["Stop too, until it can be read"]
   c2 -- "no reading for 24 hours" --> stop4
   c3 -- "too low / too fast" --> stop3["Refuse with a clear message"]
   c4 -- "400 of 500: uploads, 480: the rest" --> stop3
   c5 -- "reached" --> stop3
+  c6 -- "12 of 15" --> stop3
 ```
 
 ## 11. CI and deploy

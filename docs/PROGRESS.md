@@ -239,7 +239,7 @@ Plan: `docs/plans/phase-3.md` (reviewed 2026-12-27).
   - Note: prompts take letters of any language, digits, spaces, hyphens and apostrophes, up to 100 characters. Everything that means something in a transformation is refused, tested sign by sign.
   - Note: fill keeps the picture's size and adds to two sides, up to 25 megapixels in all. Replacing the background also works on a cut-out, and makes it a normal picture again.
   - Note: replacing a background counts towards the background limits (3 a day, 12 a month) until the real test shows whether it uses the add-on.
-  - Note: tried on a real photo on 2026-12-27 (remove, twice): the dog went completely; asked for "orange ball", the AI removed the yellow-green one. Fill, recolor and both replaces haven't run in the app yet.
+  - Note: tried on a real photo on 2026-12-27 (remove, twice): the dog went completely; asked for "orange ball", the AI removed the yellow-green one. The other four are in step 10.
   - Gotcha: AI edits seemed to change nothing on a dev server started before step 2. Hot reload kept the old Mongoose model, which silently dropped the new fields (file, size, parent), so the editor showed the original. The models now replace the old one (`overwriteModels`). `deleteModel` would be wrong: it also drops the collection's connection.
   - Gotcha: remove and recolor answer with the unchanged photo when they don't find the object, so the panel says so beforehand. Object replace refuses, and says which word wasn't found.
 - [x] 8. **Export:** format, quality, size
@@ -253,7 +253,9 @@ Plan: `docs/plans/phase-3.md` (reviewed 2026-12-27).
   - Note: the long journey checks that the picture on the page is the version's own file. Tried with that broken on purpose, as on the old dev server in step 7: the test fails.
   - Note: `openEditor`, `imageOf` and `swapForAnothers` (sends another user's image id) are shared in `e2e/helpers.ts`.
 - [ ] 10. **Phase review:** tag `v0.3.0`
-  - Before the `v0.3.0` tag: try fill, recolor, object replace and background replace on a real photo (450 transformations, so over two days or with the local count cleared), and see whether background replace uses the add-on.
+  - Note: the review found and fixed: a user past their own AI limit could use up everyone's background edits by clicking on (the user's limit now goes first, and what's refused is given back); an export over the download limit stayed on Cloudinary (now deleted); an export over 25 megapixels only said "try again" (now it says why).
+  - Note: the last four AI edits ran in the app on a real photo on 2026-12-27, each from the original: fill to 1:1 (5 s), recolor (7 s), object replace (21 s), background replace (12 s). All four look right. Recolor also colours a flower's yellow centre, and background replace invented a second bee.
+  - Before the `v0.3.0` tag: read the usage again on 2026-12-28. Just before those four edits it was 3,158 transformations and 7 of 15 background removals, and they should add 450. More than 7 means that background replace uses the add-on.
 
 ## Phase 4: Credits and Stripe
 

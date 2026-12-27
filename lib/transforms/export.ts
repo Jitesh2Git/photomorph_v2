@@ -38,11 +38,15 @@ export const planExport = (
   if (format === "webp" && side > MAX_WEBP_SIDE) {
     return { message: `A WebP can be up to ${MAX_WEBP_SIDE} pixels long. Choose a smaller size.` };
   }
+  const scaled = (length: number) => Math.max(1, Math.round((length * side) / longest));
+  // An upload can be larger than what Cloudinary makes.
+  if (scaled(width) * scaled(height) > MAX_IMAGE_PIXELS) {
+    return { message: "A file can have up to 25 megapixels. Choose a smaller size." };
+  }
   const steps = [
     side < longest && `c_limit,h_${side},w_${side}`,
     format === "png" ? "f_png" : `f_${format},q_${quality}`,
   ];
-  const scaled = (length: number) => Math.max(1, Math.round((length * side) / longest));
   return {
     transformation: steps.filter(Boolean).join("/"),
     width: scaled(width),
