@@ -1,9 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import { saveBasicEditAction } from "@/app/library/[id]/actions";
 import CompareSlider from "@/components/editor/compare-slider";
+import CropTool from "@/components/editor/crop-tool";
+import FiltersTool from "@/components/editor/filters-tool";
+import ResizeTool from "@/components/editor/resize-tool";
 import Timeline from "@/components/editor/timeline";
+import Toolbar, { type Tool } from "@/components/editor/toolbar";
+import { FieldError } from "@/components/ui/field";
 import type { EditorVersion } from "@/lib/images";
+import type { BasicEdit } from "@/lib/transforms/basic";
+
+const TOOLS = { crop: CropTool, resize: ResizeTool, filters: FiltersTool };
 
 type Props = {
   image: { id: string; title: string; currentVersion: number; versions: EditorVersion[] };
@@ -12,22 +21,64 @@ type Props = {
 const Editor = ({ image: { id, title, currentVersion, versions } }: Props) => {
   // The version shown as "before": the original until another one is picked.
   const [comparedWith, setComparedWith] = useState(1);
+  const [tool, setTool] = useState<Tool | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, startSaving] = useTransition();
   const current = versions.find(({ n }) => n === currentVersion) ?? versions[0];
   const before = versions.find(({ n }) => n === comparedWith);
   if (!current) return null;
 
+  const openTool = (next: Tool | null) => {
+    setError(null);
+    setTool(next);
+  };
+
+  const save = (edit: BasicEdit) =>
+    startSaving(async () => {
+      const result = await saveBasicEditAction({ id, from: current.n, edit }).catch(() => null);
+      // A transition again, so the panel closes together with the new version appearing.
+      startSaving(() => {
+        setError(result?.ok ? null : (result?.message ?? "The edit wasn't saved. Try again."));
+        if (result?.ok) setTool(null);
+      });
+    });
+
+  const OpenTool = tool && TOOLS[tool];
+
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <CompareSlider
-        title={title}
-        before={before && before.n !== current.n ? before : null}
-        after={current}
-      />
+    // Wide screens: the picture on the left, the open panel and the timeline on the right, so
+    // the settings and the picture are visible together. Each tool gives a panel and a picture.
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_auto_1fr]">
+      <div className="flex flex-col gap-2 lg:col-span-2">
+        <Toolbar open={tool} busy={saving} onOpen={openTool} onSave={save} />
+        {error && <FieldError>{error}</FieldError>}
+        <p role="status" className="sr-only">
+          {saving ? "Saving the edit…" : ""}
+        </p>
+      </div>
+      {OpenTool ? (
+        <OpenTool
+          // Another version has another size: start again.
+          key={current.n}
+          title={title}
+          version={current}
+          busy={saving}
+          onSave={save}
+          onCancel={() => openTool(null)}
+        />
+      ) : (
+        <CompareSlider
+          title={title}
+          before={before && before.n !== current.n ? before : null}
+          after={current}
+        />
+      )}
       <Timeline
         imageId={id}
         versions={versions}
         currentVersion={current.n}
         comparedWith={comparedWith}
+        busy={saving}
         onCompare={setComparedWith}
       />
     </div>

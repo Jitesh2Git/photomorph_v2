@@ -12,10 +12,12 @@ type Props = {
   versions: EditorVersion[];
   currentVersion: number;
   comparedWith: number;
+  // An edit is being saved.
+  busy: boolean;
   onCompare: (n: number) => void;
 };
 
-const Timeline = ({ imageId, versions, currentVersion, comparedWith, onCompare }: Props) => {
+const Timeline = ({ imageId, versions, currentVersion, comparedWith, busy, onCompare }: Props) => {
   const [error, setError] = useState<string | null>(null);
   const [pending, startChange] = useTransition();
 
@@ -26,7 +28,7 @@ const Timeline = ({ imageId, versions, currentVersion, comparedWith, onCompare }
     });
 
   return (
-    <section aria-label="Versions" className="flex flex-col gap-3">
+    <section aria-label="Versions" className="flex flex-col gap-3 lg:col-start-2">
       <h2 className="font-heading text-lg font-medium">Versions</h2>
       {error && <FieldError>{error}</FieldError>}
       <ol className="flex flex-col gap-2">
@@ -62,7 +64,12 @@ const Timeline = ({ imageId, versions, currentVersion, comparedWith, onCompare }
                   >
                     Compare<span className="sr-only"> with version {n}</span>
                   </Button>
-                  <Button variant="outline" size="sm" disabled={pending} onClick={() => goTo(n)}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={pending || busy}
+                    onClick={() => goTo(n)}
+                  >
                     Go to this version<span className="sr-only"> ({n})</span>
                   </Button>
                 </div>
