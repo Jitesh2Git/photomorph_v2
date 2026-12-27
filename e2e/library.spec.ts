@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { seedImages, signUp } from "./helpers";
 
 test("the library needs a session", async ({ page }) => {
   await page.goto("/library");
@@ -6,12 +7,7 @@ test("the library needs a session", async ({ page }) => {
 });
 
 test("the upload list explains what went wrong", async ({ page }) => {
-  await page.goto("/sign-up");
-  await page.getByLabel("Name").fill("Library User");
-  await page.getByLabel("Email").fill(`e2e-library-${Date.now()}@example.com`);
-  await page.getByLabel("Password", { exact: true }).fill("e2e-password-123");
-  await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page).toHaveURL("/");
+  await signUp(page, "Library User");
 
   await page.getByRole("button", { name: "Account menu" }).click();
   await page.getByRole("menuitem", { name: "Library" }).click();
@@ -49,4 +45,45 @@ test("the upload list explains what went wrong", async ({ page }) => {
   await page.getByLabel("Import from a web address").fill("/etc/passwd");
   await page.getByRole("button", { name: "Import", exact: true }).click();
   await expect(page.getByText("Use a full web address, starting with https://")).toBeVisible();
+});
+
+test("the grid pages, sorts, filters and renames", async ({ page }) => {
+  // Cloudinary is never reached: every image is this 1x1 GIF.
+  const pixel = Buffer.from("R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==", "base64");
+  await page.route("https://res.cloudinary.com/**", (route) =>
+    route.fulfill({ contentType: "image/gif", body: pixel }),
+  );
+  await seedImages(await signUp(page, "Grid User"), 55);
+
+  const grid = page.getByRole("region", { name: "Your images" });
+  const titles = () =>
+    grid.getByRole("img").evaluateAll((all) => all.map((one) => one.getAttribute("alt")));
+
+  await page.goto("/library");
+  await expect(grid.getByText("55 images")).toBeVisible();
+  const first = await titles();
+  expect(first).toHaveLength(40);
+  await page.getByRole("link", { name: "Next page" }).click();
+  await expect(grid.getByRole("img")).toHaveCount(15);
+  // Every image exactly once across the two pages.
+  expect(new Set([...first, ...(await titles())]).size).toBe(55);
+  await expect(page.getByRole("link", { name: "Next page" })).toBeHidden();
+
+  await page.getByRole("link", { name: "Oldest" }).click();
+  await expect(grid.getByRole("img")).toHaveCount(40);
+  await expect(grid.getByRole("img").first()).toHaveAttribute("alt", "Image 1");
+
+  await page.goto("/library?tag=beach&sort=oldest");
+  await expect(grid.getByText("3 images")).toBeVisible();
+  await page.reload();
+  await expect(grid.getByText("3 images")).toBeVisible();
+
+  await grid.getByRole("button", { name: "Image 1" }).click();
+  const details = page.getByRole("dialog");
+  await expect(details.getByText("JPG · 800 × 600 · 121 KB")).toBeVisible();
+  await details.getByLabel("Title").fill("Sunset");
+  await details.getByRole("button", { name: "Save" }).click();
+  await expect(details.getByRole("heading", { name: "Sunset" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(grid.getByRole("button", { name: "Sunset" })).toBeVisible();
 });

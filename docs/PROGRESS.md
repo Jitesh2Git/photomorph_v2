@@ -144,7 +144,11 @@ Plan: `docs/plans/phase-2.md` (reviewed 2026-12-13; decision 0008: one Cloudinar
   - Note: tried with real addresses: an image is saved under its file name; a web page, a missing image and an internal address are refused with one clear message.
   - Gotcha: given text that isn't a web address, Cloudinary's library reads that file from our own server's disk and uploads it. So `importUrlSchema` and `uploadFromUrl` both accept only `http(s)`.
   - Gotcha: a wrong production Cloudinary secret shows up as "Uploads are unavailable right now" and, in the Vercel logs, `Hard stop check "cloudinary_usage" failed: api_secret mismatch` (it happened at step 5). Fix it in Vercel, then redeploy.
-- [ ] 7. **Library grid:** thumbnails, pagination, details, filters
+- [x] 7. **Library grid:** thumbnails, pagination, details, filters
+  - Note: `getLibraryPage()` (`lib/images.ts`) returns 40 images a page with signed thumbnail and preview URLs. Filters, order and page are in the address (`lib/validation/library.ts`), so they survive a reload; values that make no sense are ignored. The page has sort links; the controls for album, tag and favourite come with step 8.
+  - Note: the details dialog shows the original's format, size and date, and can rename or delete one image (Cloudinary first, then MongoDB). Every query filters by owner, and someone else's image answers "Image not found".
+  - Note: checked on a throwaway MongoDB: 95 images with shared times page without gaps or repeats, both ways. In a browser with real files: a HEIC shows (`f_auto`), and a deleted image is gone from Cloudinary.
+  - Gotcha: a Playwright script that uses a page right after loading it can act before React is ready, and nothing happens. Wait for `networkidle` first.
 - [ ] 8. **Organise:** albums, tags, favourites
 - [ ] 9. **Multi-select:** delete, ZIP in the browser
 - [ ] 10. **Avatar**
