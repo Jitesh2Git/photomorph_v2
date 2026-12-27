@@ -43,5 +43,6 @@ export const renameImageSchema = z.object({
 
 export type RenameImageValues = z.infer<typeof renameImageSchema>;
 
+export const goToVersionSchema = z.object({ id: objectIdSchema, n: z.number().int().min(1) });
 export const deleteImagesSchema = z.array(objectIdSchema).min(1).max(MAX_DELETE);
 export const zipImagesSchema = z.array(objectIdSchema).min(1).max(MAX_ZIP);
