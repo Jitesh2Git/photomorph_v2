@@ -1,6 +1,6 @@
 import { Error as MongooseError, Types } from "mongoose";
 import { describe, expect, it, vi } from "vitest";
-import { MAX_IMAGE_BYTES, MAX_TAGS } from "@/lib/image-limits";
+import { MAX_IMAGE_BYTES, MAX_TAGS, MAX_VERSIONS } from "@/lib/image-limits";
 import { AlbumModel } from "@/models/album";
 import { ImageModel } from "@/models/image";
 
@@ -51,6 +51,15 @@ describe("ImageModel", () => {
     expect(await invalidFields(image({ visibility: "public" }))).toEqual(["visibility"]);
     expect(await invalidFields(image({ versions: [] }))).toEqual(["versions"]);
     expect(await invalidFields(image({ ownerId: undefined }))).toEqual(["ownerId"]);
+  });
+
+  it("allows up to 50 versions", async () => {
+    const versions = (count: number) =>
+      Array.from({ length: count }, (_, i) => ({ n: i + 1, op: i ? "rotate" : "original" }));
+    expect(await invalidFields(image({ versions: versions(MAX_VERSIONS) }))).toEqual([]);
+    expect(await invalidFields(image({ versions: versions(MAX_VERSIONS + 1) }))).toEqual([
+      "versions",
+    ]);
   });
 
   it("cleans tags, and refuses too many or repeated ones", async () => {

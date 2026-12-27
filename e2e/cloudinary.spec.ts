@@ -2,7 +2,7 @@ import { type Browser, expect, type Page, test } from "@playwright/test";
 import { ObjectId } from "mongodb";
 import { setCloudinaryUsage } from "./app-state";
 import { CloudinaryStub } from "./cloudinary-stub";
-import { signUp, withDb } from "./helpers";
+import { seedEdits, signUp, withDb } from "./helpers";
 
 // Whole journeys through uploads and deletes, against a stand-in for Cloudinary.
 const stub = new CloudinaryStub();
@@ -76,6 +76,44 @@ test("images are uploaded, checked, imported and deleted", async ({ browser }) =
   await expect(grid.getByText("No images yet.")).toBeVisible();
   expect(stub.assets.size).toBe(0);
   expect(await imagesOf(email)).toEqual([]);
+});
+
+test("edited images show their current version, and are deleted with every file", async ({
+  browser,
+}) => {
+  const { page, email } = await openLibrary(browser, "Versions User", ["a.png", "b.png", "c.png"]);
+  const grid = gridOf(page);
+  for (const { id } of await imagesOf(email)) {
+    const publicId = await seedEdits(id);
+    stub.assets.set(publicId, { public_id: publicId, asset_folder: "", format: "jpg", bytes: 1 });
+  }
+  expect(stub.assets.size).toBe(6);
+  await page.goto("/library", { waitUntil: "networkidle" });
+  await expect(grid.getByRole("img", { name: "a", exact: true })).toHaveAttribute("src", /\/edit-/);
+
+  // Back to the crop: the original file with the crop on it, and no file size to show.
+  await withDb((db) =>
+    db.collection("images").updateMany({ "versions.n": 2 }, { $set: { currentVersion: 2 } }),
+  );
+  await page.reload({ waitUntil: "networkidle" });
+  const thumbnail = grid.getByRole("img", { name: "a", exact: true });
+  await expect(thumbnail).toHaveAttribute("src", /\/c_crop,h_30,w_40\/c_fill,/);
+  await expect(thumbnail).not.toHaveAttribute("src", /\/edit-/);
+  await grid.getByRole("button", { name: "a", exact: true }).click();
+  await expect(page.getByRole("dialog").getByText("PNG · 40 × 30 · Added")).toBeVisible();
+
+  await page.getByRole("button", { name: "Delete image" }).click();
+  const question = page.getByRole("alertdialog");
+  await question.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(grid.getByText("2 images")).toBeVisible();
+  expect(stub.assets.size).toBe(4);
+
+  await grid.getByRole("button", { name: "Select images" }).click();
+  await grid.getByRole("button", { name: "Select all on this page" }).click();
+  await grid.getByRole("button", { name: "Delete selected" }).click();
+  await question.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(grid.getByText("No images yet.")).toBeVisible();
+  expect(stub.assets.size).toBe(0);
 });
 
 test("one user can't see, change or delete another's images", async ({ browser }) => {

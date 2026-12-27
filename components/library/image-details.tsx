@@ -33,8 +33,8 @@ const ImageDetails = ({ image, albums, onClose }: Props) => {
         <DialogHeader>
           <DialogTitle className="truncate pr-8 leading-normal">{image.title}</DialogTitle>
           <DialogDescription>
-            {image.format.toUpperCase()} · {image.width} × {image.height} ·{" "}
-            {formatBytes(image.bytes)} · Added {added}
+            {image.format.toUpperCase()} · {image.width} × {image.height}
+            {image.bytes !== null && ` · ${formatBytes(image.bytes)}`} · Added {added}
           </DialogDescription>
         </DialogHeader>
         <Image
