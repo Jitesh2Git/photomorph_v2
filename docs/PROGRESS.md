@@ -104,8 +104,14 @@ Plan: `docs/plans/phase-2.md` (reviewed 2026-12-13; decision 0008: one Cloudinar
 
 **Done when:** all four upload ways, the grid, filters, albums/tags/favourites, multi-select delete and ZIP, and the avatar work locally and on production; account deletion removes the user's images; other users can never reach them; the hard stops work; CI green; tag `v0.2.0`.
 
-- [ ] 0. **Plan:** `docs/plans/phase-2.md` reviewed, open questions answered
-- [ ] 1. **Cloudinary:** account, strict transformations, env vars, `lib/cloudinary.ts`, delivery-type spike (decision note)
+- [x] 0. **Plan:** `docs/plans/phase-2.md` reviewed, open questions answered
+- [x] 1. **Cloudinary:** account, strict transformations, env vars, `lib/cloudinary.ts`, delivery-type spike (decision 0009)
+  - Note: written by Claude (the user asked it to make the changes from here on). The user kept an existing Free account (dynamic folders) and removed the old projects' folders, API keys and upload presets (three were unsigned). Strict transformations on; a key pair per environment, `photomorph-local` and `photomorph-prod`. Cloudinary's own sample images are still there.
+  - Note: `cloudinary` 2.12.1, pinned. `lib/cloudinary.ts`: `userFolder`, `newPublicId`, `signUpload`, `imageUrl`, `getAsset`, `deleteAsset`, `deleteUserAssets`, `getUsage`. `lib/env.ts` requires `CLOUDINARY_ROOT=prod` exactly when Vercel's `VERCEL_ENV` is `production`. CI and e2e use fake keys, so they can't reach the account.
+  - Note: `pnpm cloudinary:check` tests the real account with two tiny images and deletes them: `authenticated` images accept signed on-the-fly edits and refuse everything unsigned. All images use that type (decision 0009). Run it after changing keys or account settings, not routinely (shared credits).
+  - Note: `usage()` on the Free plan returns `credits: { usage, limit, used_percent }`: step 3's hard stop reads `credits.used_percent`. `last_updated` was the day before, so the figure can lag.
+  - Gotcha: `usage()` also lists `cloudinary_ai: { limit: 15 }`. Find out in Phase 3 which AI edits count towards it before building on them.
+  - Gotcha: strict transformations refuse unsigned originals of `upload` images too, not only edits.
 - [ ] 2. **Image models:** `images`, `albums`, setup steps `004`, `005`
 - [ ] 3. **Hard stops:** `app_state`, Cloudinary usage, Atlas storage, Admin API budget, banner
 - [ ] 4. **Upload signing:** `user_rate_limits`, `requestUpload`, `completeUpload`

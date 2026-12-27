@@ -39,6 +39,11 @@ jobs:
       MONGODB_URI: mongodb://127.0.0.1:27017/photomorph_test?directConnection=true
       BETTER_AUTH_SECRET: ci-only-secret-for-a-throwaway-database-0123456789
       BETTER_AUTH_URL: http://localhost:3100
+      # Fake Cloudinary keys: CI never calls it (decision 0008).
+      CLOUDINARY_CLOUD_NAME: ci
+      CLOUDINARY_API_KEY: "0"
+      CLOUDINARY_API_SECRET: ci-fake-secret
+      CLOUDINARY_ROOT: local
       NEXT_TELEMETRY_DISABLED: "1"
 
     steps:

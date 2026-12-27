@@ -1,0 +1,80 @@
+import { v2 as cloudinary } from "cloudinary";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { deleteUserAssets, imageUrl, newPublicId, signUpload, userFolder } from "@/lib/cloudinary";
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/env", () => ({
+  env: {
+    CLOUDINARY_CLOUD_NAME: "test-cloud",
+    CLOUDINARY_API_KEY: "123",
+    CLOUDINARY_API_SECRET: "test-secret",
+    CLOUDINARY_ROOT: "local",
+  },
+}));
+
+const userId = "a".repeat(24);
+const otherUserId = "b".repeat(24);
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("userFolder", () => {
+  it("is under the environment's root", () => {
+    expect(userFolder(userId)).toBe(`local/users/${userId}`);
+  });
+
+  it("refuses anything that isn't a user id", () => {
+    for (const bad of ["", "../prod", `${userId}/x`]) {
+      expect(() => userFolder(bad)).toThrow("Invalid user id");
+    }
+  });
+});
+
+describe("signUpload", () => {
+  it("signs every field except the API key", () => {
+    const { url, fields } = signUpload(userId, newPublicId(userId));
+    const { api_key, signature, ...signed } = fields;
+    expect(url).toBe("https://api.cloudinary.com/v1_1/test-cloud/image/upload");
+    expect(api_key).toBe("123");
+    expect(signature).toBe(cloudinary.utils.api_sign_request(signed, "test-secret"));
+    expect(signed).toMatchObject({
+      allowed_formats: "jpg,png,webp,heic",
+      asset_folder: `local/users/${userId}`,
+      type: "authenticated",
+    });
+  });
+
+  it("never returns the secret", () => {
+    expect(JSON.stringify(signUpload(userId, newPublicId(userId)))).not.toContain("test-secret");
+  });
+
+  it("refuses another user's folder", () => {
+    expect(() => signUpload(userId, newPublicId(otherUserId))).toThrow("outside");
+  });
+});
+
+describe("imageUrl", () => {
+  it("is signed, and the signature depends on the transformation", () => {
+    const id = `local/users/${userId}/photo`;
+    const signature = (url: string) => url.match(/\/image\/authenticated\/(s--[\w-]+--)\//)?.[1];
+    const original = signature(imageUrl(id));
+    const small = signature(imageUrl(id, { width: 400, crop: "fill" }));
+    expect(original).toBeDefined();
+    expect(small).toBeDefined();
+    expect(small).not.toBe(original);
+  });
+});
+
+describe("deleteUserAssets", () => {
+  it("deletes only this user's prefix, until there are no more batches", async () => {
+    const spy = vi
+      .spyOn(cloudinary.api, "delete_resources_by_prefix")
+      .mockResolvedValueOnce({ next_cursor: "more" })
+      .mockResolvedValueOnce({});
+    await deleteUserAssets(userId);
+    expect(spy).toHaveBeenCalledTimes(2);
+    for (const [prefix] of spy.mock.calls) expect(prefix).toBe(`local/users/${userId}/`);
+    expect(spy.mock.calls[1]?.[1]).toMatchObject({ next_cursor: "more" });
+  });
+});
