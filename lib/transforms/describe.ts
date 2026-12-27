@@ -26,9 +26,17 @@ const describeBasic = ({ op, params }: BasicEdit) => {
   }
 };
 
+const AI_NAMES: Record<string, string> = {
+  restore: "Restore",
+  upscale: "Upscale",
+  "background-remove": "Remove background",
+};
+
 // A version's edit in words, for the timeline. An edit it doesn't know keeps its own name.
 export const describeEdit = (op: string, params: unknown) => {
   if (op === "original") return "Original";
+  const name = AI_NAMES[op];
+  if (name) return name;
   const basic = basicEditSchema.safeParse({ op, params });
   if (basic.success) return describeBasic(basic.data);
   return op.charAt(0).toUpperCase() + op.slice(1).replaceAll("-", " ");

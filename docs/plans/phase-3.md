@@ -54,7 +54,7 @@ From Cloudinary's and Vercel's docs, and from tests on the real account with one
   - It can also answer `pending`: one did in step 1.
   - **Background removal of a JPG came back as a JPG**, without transparency. The format has to be asked for.
 - **Basic edits can be checked through the Upload API:** `uploader.explicit(publicId, { eager })` makes the edited image, gives its size, and reports a bad edit as `status: "failed"` with a reason. It has no hourly limit.
-- **Limits of the AI edits:** no transparent images for fill, remove, recolor, restore and object replace; upscale only under 4.2 MP; remove and object replace shouldn't be used on faces and hands; results can be blurred by Cloudinary's NSFW check. If object replace can't find the object, it answers 400.
+- **Limits of the AI edits:** no transparent images for fill, remove, recolor, restore and object replace; upscale only under 4.2 MP (in practice 1.5 MP, found in step 6: it makes both sides 4 times longer, and a result may have at most 25 MP); remove and object replace shouldn't be used on faces and hands; results can be blurred by Cloudinary's NSFW check. If object replace can't find the object, it answers 400.
 - **Free plan:** 10 MB per file and 25 MP per image, which also apply to saved results.
 - **Vercel Hobby:** a function may run 300 seconds. `export const maxDuration` on a page also covers the server actions used on it (Next.js docs).
 

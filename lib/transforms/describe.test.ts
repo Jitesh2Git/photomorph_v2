@@ -9,6 +9,7 @@ describe("describeEdit", () => {
     ["flip", { direction: "horizontal" }, "Flip horizontally"],
     ["flip", { direction: "vertical" }, "Flip vertically"],
     ["resize", { side: "width", length: 800 }, "Resize to 800 px wide"],
+    ["background-remove", {}, "Remove background"],
     ["resize", { side: "height", length: 600 }, "Resize to 600 px high"],
     [
       "filters",
@@ -20,7 +21,7 @@ describe("describeEdit", () => {
   });
 
   it("uses the edit's name when it can't read more", () => {
-    expect(describeEdit("background-remove", {})).toBe("Background remove");
+    expect(describeEdit("something-new", {})).toBe("Something new");
     expect(describeEdit("crop", { width: "wide" })).toBe("Crop");
   });
 });

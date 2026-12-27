@@ -225,7 +225,14 @@ Plan: `docs/plans/phase-3.md` (reviewed 2026-12-27).
   - Note: each edit was tried once on a real photo locally.
   - Gotcha: Next keeps the page you left hidden in memory, so in e2e look inside a region, or an image is found twice.
   - Gotcha: lucide's old `FlipHorizontal2` icon means a horizontal axis, so it shows a vertical flip.
-- [ ] 6. **AI edits:** restore, upscale, background remove, AI limits
+- [x] 6. **AI edits:** restore, upscale, background remove, AI limits
+  - Note: `lib/transforms/ai.ts` is the table of AI edits (schema, transformation, cost, what can't work); the editor uses it too, to switch buttons off with the reason. `applyAiEdit()` (`lib/ai-edits.ts`) checks, runs the edit, and saves the result as a version with its own file, or deletes the file. Step 7 adds its edits to the table.
+  - Note: limits count Cloudinary's cost: 300 transformations a day per user, 1,000 for everyone. A failed edit isn't given back. Background removal: 3 a day for everyone, and it stops at 12 of the add-on's 15 a month.
+  - Note: the call gets 70 seconds; after a timeout or `pending`, the server asks for the file every 5 seconds, up to 100 seconds in all. A file that comes even later stays on Cloudinary, unused, until the account is deleted.
+  - Note: upscale makes both sides 4 times longer, so it only takes images up to 1.5 megapixels (25 after it).
+  - Note: tried on a real phone photo stored sideways: upscale, restore, turn and background removal, looking at every picture except restore's.
+  - Gotcha: upscale fills see-through parts with white, so AI edits are off once the background is removed. An uploaded PNG with see-through parts isn't recognised: upscale makes it white, restore refuses it.
+  - Gotcha: with `allowed_formats`, Cloudinary keeps the source's format if it's in the list and ignores `format`. Cut-outs were saved as JPG, with a background again, until only the wanted format was allowed. The stand-in now does the same.
 - [ ] 7. **AI edits with a prompt:** fill, remove, recolor, object replace, background replace
 - [ ] 8. **Export:** format, quality, size
 - [ ] 9. **Editor e2e**

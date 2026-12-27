@@ -29,6 +29,11 @@ export class CloudinaryStub {
   // The transformation of every preview the app asked for, and whether they fail.
   readonly previews: string[] = [];
   failPreviews = false;
+  // AI edits: the transformation of every one, how the next ones end, and how many of the
+  // 15 monthly background removals are used.
+  readonly aiEdits: string[] = [];
+  aiAnswer: "done" | "pending" | "refused" | "broken" = "done";
+  backgroundRemovals = 0;
   private readonly server = createServer(async (request, response) => {
     const { status, json } = await this.answer(request).catch((error) => ({
       status: 500,
@@ -71,7 +76,7 @@ export class CloudinaryStub {
     return file instanceof File ? Buffer.from(await file.arrayBuffer()) : Buffer.alloc(0);
   };
 
-  private upload = (form: FormData, content: Buffer) => {
+  private upload = (form: FormData, content: Buffer, format = formatOf(content)) => {
     const {
       file: _,
       signature,
@@ -86,13 +91,43 @@ export class CloudinaryStub {
       public_id: signed.public_id ?? "",
       asset_folder: signed.asset_folder ?? "",
       // Reported, not refused (the real one would refuse it), to test the app's own check.
-      format: formatOf(content),
+      format,
       bytes: content.length || 1,
       width: 80,
       height: 60,
     };
     this.assets.set(asset.public_id, asset);
     return { status: 200, json: asset };
+  };
+
+  // An AI edit: an upload whose `file` is the signed address of a version. Like the real
+  // one, it needs a valid signature and an existing source.
+  private aiEdit = (form: FormData) => {
+    const source = decodeURIComponent(String(form.get("file")));
+    const [, edits, publicId] =
+      source.match(/\/authenticated\/s--[^/]+--\/(?:(.+)\/)?v1\/(.+)$/) ?? [];
+    const signed = cloudinary.url(publicId ?? "", {
+      cloud_name: STUB_KEYS.cloudName,
+      api_secret: STUB_KEYS.apiSecret,
+      ...{ type: "authenticated", sign_url: true, secure: true, urlAnalytics: false },
+      ...(edits && { raw_transformation: edits }),
+    });
+    if (decodeURIComponent(signed) !== source || !this.assets.has(publicId ?? "")) {
+      return { status: 401, json: { error: { message: "Source not found" } } };
+    }
+    this.aiEdits.push(String(form.get("transformation")));
+    const error = (status: number) => ({ status, json: { error: { message: this.aiAnswer } } });
+    if (this.aiAnswer === "refused") return error(400);
+    // The worst case: it fails, but the file is there.
+    // Like the real one: a source that's allowed as it is (a JPG here) keeps its format,
+    // whatever `format` asks for.
+    const allowed = String(form.get("allowed_formats")).split(",");
+    const format = allowed.includes("jpg") ? "jpg" : String(form.get("format"));
+    const result = this.upload(form, Buffer.alloc(0), format);
+    if (this.aiAnswer === "broken") return error(500);
+    return this.aiAnswer === "pending" && result.status === 200
+      ? { status: 200, json: { status: "pending", public_id: form.get("public_id") } }
+      : result;
   };
 
   // Makes a preview of a file (`eager`), like uploader.explicit.
@@ -125,6 +160,7 @@ export class CloudinaryStub {
     if (path === `${API}/image/upload`) {
       const form = await parseForm(body, request.headers["content-type"] ?? "");
       if (String(form.get("file")).includes("missing")) return notFound;
+      if (form.has("transformation")) return this.aiEdit(form);
       return this.upload(form, Buffer.alloc(0));
     }
     const readForm = async () =>
@@ -141,7 +177,14 @@ export class CloudinaryStub {
     // The Admin API.
     const keys = Buffer.from(`${STUB_KEYS.apiKey}:${STUB_KEYS.apiSecret}`).toString("base64");
     if (request.headers.authorization !== `Basic ${keys}`) return { status: 401, json: {} };
-    if (path === `${API}/usage`) return { status: 200, json: { credits: { used_percent: 1 } } };
+    if (path === `${API}/usage`)
+      return {
+        status: 200,
+        json: {
+          credits: { used_percent: 1 },
+          cloudinary_ai: { usage: this.backgroundRemovals, limit: 15 },
+        },
+      };
 
     const resources = `${API}/resources/image/authenticated`;
     if (request.method === "GET" && path.startsWith(`${resources}/`)) {

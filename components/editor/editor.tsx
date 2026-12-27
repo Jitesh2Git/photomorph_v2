@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { saveBasicEditAction } from "@/app/library/[id]/actions";
+import { runAiEditAction, saveBasicEditAction } from "@/app/library/[id]/actions";
+import AiButtons from "@/components/editor/ai-buttons";
 import CompareSlider from "@/components/editor/compare-slider";
 import CropTool from "@/components/editor/crop-tool";
 import FiltersTool from "@/components/editor/filters-tool";
@@ -10,6 +11,7 @@ import Timeline from "@/components/editor/timeline";
 import Toolbar, { type Tool } from "@/components/editor/toolbar";
 import { FieldError } from "@/components/ui/field";
 import type { EditorVersion } from "@/lib/images";
+import type { AiEdit } from "@/lib/transforms/ai";
 import type { BasicEdit } from "@/lib/transforms/basic";
 
 const TOOLS = { crop: CropTool, resize: ResizeTool, filters: FiltersTool };
@@ -24,6 +26,7 @@ const Editor = ({ image: { id, title, currentVersion, versions } }: Props) => {
   const [tool, setTool] = useState<Tool | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
+  const [running, setRunning] = useState<AiEdit["op"] | null>(null);
   const current = versions.find(({ n }) => n === currentVersion) ?? versions[0];
   const before = versions.find(({ n }) => n === comparedWith);
   if (!current) return null;
@@ -33,15 +36,24 @@ const Editor = ({ image: { id, title, currentVersion, versions } }: Props) => {
     setTool(next);
   };
 
-  const save = (edit: BasicEdit) =>
+  const send = (request: () => ReturnType<typeof saveBasicEditAction>) =>
     startSaving(async () => {
-      const result = await saveBasicEditAction({ id, from: current.n, edit }).catch(() => null);
+      const result = await request().catch(() => null);
       // A transition again, so the panel closes together with the new version appearing.
       startSaving(() => {
         setError(result?.ok ? null : (result?.message ?? "The edit wasn't saved. Try again."));
         if (result?.ok) setTool(null);
+        setRunning(null);
       });
     });
+
+  const save = (edit: BasicEdit) => send(() => saveBasicEditAction({ id, from: current.n, edit }));
+
+  const runAi = (edit: AiEdit) => {
+    setError(null);
+    setRunning(edit.op);
+    send(() => runAiEditAction({ id, from: current.n, edit }));
+  };
 
   const OpenTool = tool && TOOLS[tool];
 
@@ -51,9 +63,15 @@ const Editor = ({ image: { id, title, currentVersion, versions } }: Props) => {
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_auto_1fr]">
       <div className="flex flex-col gap-2 lg:col-span-2">
         <Toolbar open={tool} busy={saving} onOpen={openTool} onSave={save} />
+        <AiButtons
+          source={current}
+          running={running}
+          disabled={saving || tool !== null}
+          onRun={runAi}
+        />
         {error && <FieldError>{error}</FieldError>}
         <p role="status" className="sr-only">
-          {saving ? "Saving the edit…" : ""}
+          {saving && !running ? "Saving the edit…" : ""}
         </p>
       </div>
       {OpenTool ? (

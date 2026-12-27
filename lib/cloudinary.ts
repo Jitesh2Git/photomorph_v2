@@ -27,6 +27,9 @@ export const newPublicId = (userId: string) => `${userFolder(userId)}/${randomUU
 // as one never makes it the other too.
 export const newAvatarId = (userId: string) => `${userFolder(userId)}/avatar-${randomUUID()}`;
 
+// An AI result's name (decision 0010), for the same reason.
+export const newEditId = (userId: string) => `${userFolder(userId)}/edit-${randomUUID()}`;
+
 // Whether `publicId` is exactly a name made above for this user, with nothing in between
 // (like "../") that could lead to someone else's folder.
 const isNamed = (publicId: string, start: string) =>
@@ -116,9 +119,36 @@ export const makePreview = async (publicId: string, edits: string) => {
   return eager?.length === 1 && eager[0].status !== "failed";
 };
 
+// Makes a new file from one version of an image, with an AI edit on it, in one paid call.
+// Slow edits answer { status: "pending" }: the file comes later.
+export const makeAiFile = (
+  userId: string,
+  source: { publicId: string; format: string; edits: string | null; isOriginal: boolean },
+  result: { publicId: string; format: "jpg" | "webp"; transformation: string; timeout: number },
+) => {
+  // An original goes through once more, so a phone photo's pixels are upright; a PNG keeps
+  // every detail. An AI result without edits is used as it is.
+  const quality = source.format === "heic" ? "f_jpg,q_90" : "q_90";
+  const again = source.format !== "png" && (source.edits || source.isOriginal);
+  const steps = [source.edits, again && quality].filter(Boolean);
+  const url = imageUrl(
+    source.publicId,
+    steps.length > 0 ? { raw_transformation: steps.join("/") } : undefined,
+  );
+  return cloudinary.uploader.upload(url, {
+    ...uploadParams(userId, result.publicId),
+    // Only this one: if the source's own format is allowed too, Cloudinary keeps that and
+    // ignores `format`, and a JPG can't be see-through.
+    allowed_formats: [result.format],
+    format: result.format,
+    transformation: { raw_transformation: result.transformation },
+    timeout: result.timeout,
+  });
+};
+
 // Admin API: 500 calls an hour on the Free plan.
 export const getAsset = (publicId: string) =>
-  cloudinary.api.resource(publicId, { type: DELIVERY_TYPE });
+  cloudinary.api.resource(publicId, { type: DELIVERY_TYPE, timeout: 10_000 });
 
 // Upload API: no hourly limit. `invalidate` also clears the CDN's copies.
 export const deleteAsset = (publicId: string) =>

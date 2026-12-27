@@ -64,7 +64,7 @@ const assetSchema = z.object({
 
 // Cloudinary rejects with `{ error: { http_code } }` from the Admin API, and with
 // `{ http_code }` from the Upload API.
-const httpCode = (error: unknown) => {
+export const httpCode = (error: unknown) => {
   const found = error as { http_code?: number; error?: { http_code?: number } } | null;
   return found?.error?.http_code ?? found?.http_code;
 };
@@ -84,7 +84,7 @@ const findSaved = async (userId: string, publicId: string) => {
 };
 
 // Checks what Cloudinary says about a file, and deletes the file if it breaks the rules.
-const checkOrDelete = async (userId: string, publicId: string, found: unknown) => {
+export const checkOrDelete = async (userId: string, publicId: string, found: unknown) => {
   const asset = assetSchema.safeParse(found);
   if (
     asset.success &&

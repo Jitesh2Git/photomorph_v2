@@ -16,7 +16,10 @@ const TOO_MANY = refuse(`An image can have up to ${MAX_VERSIONS} versions.`);
 
 type NewVersion = Pick<ImageFields["versions"][number], "op" | "params" | "transformation"> & {
   parent: number;
+  // An AI result's own file.
   publicId?: string;
+  format?: ImageFields["format"];
+  bytes?: number;
   width: number;
   height: number;
 };

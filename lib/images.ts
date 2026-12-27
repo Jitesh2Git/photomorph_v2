@@ -7,7 +7,7 @@ import { MAX_DELETE } from "@/lib/image-limits";
 import { takeFromLimit } from "@/lib/rate-limits";
 import { describeEdit } from "@/lib/transforms/describe";
 import type { LibraryQuery } from "@/lib/validation/library";
-import { currentVersionOf, filesOf, findVersion } from "@/lib/versions";
+import { currentVersionOf, filesOf, findVersion, isTransparent } from "@/lib/versions";
 import { AlbumModel } from "@/models/album";
 import { type ImageFields, ImageModel } from "@/models/image";
 
@@ -113,6 +113,7 @@ export const getEditorImage = async (userId: string, id: string) => {
         createdAt: createdAt.toISOString(),
         width: version.width,
         height: version.height,
+        transparent: isTransparent(image, n),
         previewUrl: previewUrl(version.publicId, version.transformation),
       };
     }),
