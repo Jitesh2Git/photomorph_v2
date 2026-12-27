@@ -117,7 +117,10 @@ export class CloudinaryStub {
     }
     this.aiEdits.push(String(form.get("transformation")));
     const error = (status: number) => ({ status, json: { error: { message: this.aiAnswer } } });
-    if (this.aiAnswer === "refused") return error(400);
+    // Like the real one, it refuses to replace what isn't in the picture.
+    if (this.aiAnswer === "refused" || this.aiEdits.at(-1)?.includes("from_unicorn")) {
+      return error(400);
+    }
     // The worst case: it fails, but the file is there.
     // Like the real one: a source that's allowed as it is (a JPG here) keeps its format,
     // whatever `format` asks for.

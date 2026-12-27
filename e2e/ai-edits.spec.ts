@@ -66,8 +66,8 @@ test("AI edits are saved as files, and basic edits go on top", async ({ page }) 
   expect(stub.assets.has(cutOut.publicId) && stub.assets.has(upscaled.publicId)).toBe(true);
 
   // The picture is see-through now, which the AI edits can't work with; basic edits can.
-  await expect(ai(page).getByText("These edits need the background.")).toBeVisible();
-  for (const name of ["Restore", "Upscale", "Remove background"]) {
+  await expect(ai(page).getByText("Most AI edits need the background.")).toBeVisible();
+  for (const name of ["Restore", "Upscale", "Remove background", "Fill", "Recolour"]) {
     await expect(ai(page).getByRole("button", { name })).toBeDisabled();
   }
   await page.getByRole("button", { name: "Rotate left" }).click();
@@ -82,6 +82,83 @@ test("AI edits are saved as files, and basic edits go on top", async ({ page }) 
   await question.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page.getByText("No images yet.")).toBeVisible();
   expect(stub.assets.size).toBe(0);
+});
+
+test("AI edits with words", async ({ page }) => {
+  const { id } = await openEditor(page, "Prompt User");
+  const main = page.getByRole("main");
+  const panel = (name: string) => page.getByRole("form", { name });
+
+  await run(page, "Fill");
+  const fill = panel("Fill");
+  await expect(fill.getByRole("button", { name: "Fill the picture" })).toBeDisabled();
+  await fill.getByRole("button", { name: "4:3" }).click();
+  await expect(fill.getByText("The image already has this shape.")).toBeVisible();
+  await fill.getByRole("button", { name: "16:9" }).click();
+  await fill.getByLabel("What to add (optional)").fill("a sandy beach");
+  await fill.getByRole("button", { name: "Fill the picture" }).click();
+  await expect(newest(page)).toContainText("Fill to 16:9 with “a sandy beach”");
+  await expect(fill).toBeHidden();
+
+  await run(page, "Remove object");
+  const remove = panel("Remove object");
+  await remove.getByRole("button", { name: "Remove it" }).click();
+  await expect(remove.getByText("Type a word or two.")).toBeVisible();
+  await remove.getByLabel("What to remove").fill("car/e_upscale");
+  await expect(remove.getByText(/^Use only letters/)).toBeVisible();
+  await remove.getByLabel("What to remove").fill("red car");
+  await remove.getByLabel("Every one in the picture").click();
+  await remove.getByRole("button", { name: "Remove it" }).click();
+  await expect(newest(page)).toContainText("Remove every “red car”");
+
+  await run(page, "Recolour");
+  await panel("Recolour").getByLabel("What to recolour").fill("hat");
+  await panel("Recolour").getByLabel("New colour").fill("#ff8800");
+  await panel("Recolour").getByRole("button", { name: "Recolour it" }).click();
+  await expect(newest(page)).toContainText("Recolour “hat” to #ff8800");
+
+  // Something that isn't in the picture: the words stay, to try others.
+  await run(page, "Replace object");
+  const replace = panel("Replace object");
+  await replace.getByLabel("What to replace").fill("unicorn");
+  await replace.getByLabel("With what").fill("horse");
+  await replace.getByRole("button", { name: "Replace it" }).click();
+  await expect(main.getByText("The AI couldn't find “unicorn” in the picture.")).toBeVisible();
+  await expect(replace.getByLabel("With what")).toHaveValue("horse");
+  // These five edits together are over the 300 a day.
+  await withDb((db) => db.collection("user_rate_limits").deleteMany({}));
+  await replace.getByLabel("What to replace").fill("dog");
+  await replace.getByRole("button", { name: "Replace it" }).click();
+  await expect(newest(page)).toContainText("Replace “dog” with “horse”");
+
+  expect(stub.aiEdits).toEqual([
+    "b_gen_fill:prompt_a sandy beach,c_pad,h_600,w_1067",
+    "e_gen_remove:prompt_red car;multiple_true",
+    "e_gen_recolor:prompt_hat;to-color_ff8800",
+    "e_gen_replace:from_unicorn;to_horse",
+    "e_gen_replace:from_dog;to_horse",
+  ]);
+  const image = await imageOf(id);
+  expect(image?.versions).toHaveLength(5);
+  // The original and four results: the refused edit left nothing.
+  expect(stub.assets.size).toBe(5);
+});
+
+test("a cut-out gets a new background", async ({ page }) => {
+  await openEditor(page, "Background User");
+  await run(page, "Remove background");
+  await expect(newest(page)).toContainText("Remove background");
+  await run(page, "Replace background");
+  const panel = page.getByRole("form", { name: "Replace background" });
+  await panel.getByLabel("New background (optional)").fill("a snowy mountain");
+  await panel.getByRole("button", { name: "Replace the background" }).click();
+  // 75 and 230 are over the 300 a day.
+  await expect(page.getByText("You've reached today's limit for AI edits.")).toBeVisible();
+  await withDb((db) => db.collection("user_rate_limits").deleteMany({}));
+  await panel.getByRole("button", { name: "Replace the background" }).click();
+  await expect(newest(page)).toContainText("Replace background with “a snowy mountain”");
+  // It has a background again.
+  await expect(ai(page).getByRole("button", { name: "Restore" })).toBeEnabled();
 });
 
 test("a slow AI edit is waited for", async ({ page }) => {
@@ -111,7 +188,7 @@ test("failed and refused AI edits save nothing and leave no file", async ({ page
   // 200 of the 300 are used, although both failed: a third restore still fits, no more.
   stub.backgroundRemovals = 12;
   await run(page, "Remove background");
-  await expect(main.getByText("The app has used this month's background removals.")).toBeVisible();
+  await expect(main.getByText("The app has used this month's background edits.")).toBeVisible();
   await withDb((db) =>
     db
       .collection<{ _id: string }>("user_rate_limits")

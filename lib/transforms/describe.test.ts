@@ -10,6 +10,12 @@ describe("describeEdit", () => {
     ["flip", { direction: "vertical" }, "Flip vertically"],
     ["resize", { side: "width", length: 800 }, "Resize to 800 px wide"],
     ["background-remove", {}, "Remove background"],
+    ["fill", { shape: "16:9", prompt: "a beach" }, "Fill to 16:9 with “a beach”"],
+    ["fill", { shape: "1:1" }, "Fill to 1:1"],
+    ["remove", { prompt: "car", all: true }, "Remove every “car”"],
+    ["recolor", { prompt: "hat", color: "ff0000", all: false }, "Recolour “hat” to #ff0000"],
+    ["object-replace", { from: "bee", to: "bird" }, "Replace “bee” with “bird”"],
+    ["background-replace", {}, "Replace background"],
     ["resize", { side: "height", length: 600 }, "Resize to 600 px high"],
     [
       "filters",

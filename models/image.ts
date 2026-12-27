@@ -1,5 +1,5 @@
 import "server-only";
-import { type InferSchemaType, type Model, model, models, Schema } from "mongoose";
+import { type InferSchemaType, model, Schema } from "mongoose";
 import {
   ALLOWED_FORMATS,
   MAX_IMAGE_BYTES,
@@ -100,6 +100,8 @@ const imageSchema = new Schema(
 
 export type ImageFields = InferSchemaType<typeof imageSchema>;
 
-// Reuse the model when hot reload runs this file again.
-export const ImageModel =
-  (models.Image as Model<ImageFields> | undefined) ?? model<ImageFields>("Image", imageSchema);
+// Hot reload runs this file again. The new model must replace the old one, which would
+// silently drop any field it doesn't know.
+export const ImageModel = model<ImageFields>("Image", imageSchema, undefined, {
+  overwriteModels: true,
+});

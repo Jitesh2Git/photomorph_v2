@@ -3,18 +3,20 @@
 import { useState, useTransition } from "react";
 import { runAiEditAction, saveBasicEditAction } from "@/app/library/[id]/actions";
 import AiButtons from "@/components/editor/ai-buttons";
+import AiTool, { type AiToolOp, isAiTool } from "@/components/editor/ai-tool";
 import CompareSlider from "@/components/editor/compare-slider";
 import CropTool from "@/components/editor/crop-tool";
 import FiltersTool from "@/components/editor/filters-tool";
 import ResizeTool from "@/components/editor/resize-tool";
 import Timeline from "@/components/editor/timeline";
-import Toolbar, { type Tool } from "@/components/editor/toolbar";
+import Toolbar, { type BasicTool } from "@/components/editor/toolbar";
 import { FieldError } from "@/components/ui/field";
 import type { EditorVersion } from "@/lib/images";
 import type { AiEdit } from "@/lib/transforms/ai";
 import type { BasicEdit } from "@/lib/transforms/basic";
 
-const TOOLS = { crop: CropTool, resize: ResizeTool, filters: FiltersTool };
+type Tool = BasicTool | AiToolOp;
+const BASIC_TOOLS = { crop: CropTool, resize: ResizeTool, filters: FiltersTool };
 
 type Props = {
   image: { id: string; title: string; currentVersion: number; versions: EditorVersion[] };
@@ -55,7 +57,14 @@ const Editor = ({ image: { id, title, currentVersion, versions } }: Props) => {
     send(() => runAiEditAction({ id, from: current.n, edit }));
   };
 
-  const OpenTool = tool && TOOLS[tool];
+  const OpenTool = tool && !isAiTool(tool) ? BASIC_TOOLS[tool] : null;
+  // Another version has another size, so an open panel starts again.
+  const toolProps = {
+    title,
+    version: current,
+    busy: saving,
+    onCancel: () => openTool(null),
+  };
 
   return (
     // Wide screens: the picture on the left, the open panel and the timeline on the right, so
@@ -66,7 +75,9 @@ const Editor = ({ image: { id, title, currentVersion, versions } }: Props) => {
         <AiButtons
           source={current}
           running={running}
-          disabled={saving || tool !== null}
+          open={tool}
+          busy={saving}
+          onOpen={openTool}
           onRun={runAi}
         />
         {error && <FieldError>{error}</FieldError>}
@@ -75,15 +86,9 @@ const Editor = ({ image: { id, title, currentVersion, versions } }: Props) => {
         </p>
       </div>
       {OpenTool ? (
-        <OpenTool
-          // Another version has another size: start again.
-          key={current.n}
-          title={title}
-          version={current}
-          busy={saving}
-          onSave={save}
-          onCancel={() => openTool(null)}
-        />
+        <OpenTool key={current.n} {...toolProps} onSave={save} />
+      ) : tool && isAiTool(tool) ? (
+        <AiTool key={`${tool}-${current.n}`} {...toolProps} op={tool} onRun={runAi} />
       ) : (
         <CompareSlider
           title={title}

@@ -1,4 +1,4 @@
-import { Error as MongooseError, Types } from "mongoose";
+import mongoose, { Error as MongooseError, Schema, Types } from "mongoose";
 import { describe, expect, it, vi } from "vitest";
 import { MAX_IMAGE_BYTES, MAX_TAGS, MAX_VERSIONS } from "@/lib/image-limits";
 import { AlbumModel } from "@/models/album";
@@ -76,5 +76,23 @@ describe("AlbumModel", () => {
     expect(await invalidFields(album(" Holidays "))).toEqual([]);
     expect(await invalidFields(album("   "))).toEqual(["name"]);
     expect(await invalidFields(album("x".repeat(51)))).toEqual(["name"]);
+  });
+});
+
+describe("after a hot reload", () => {
+  it.each([
+    ["Image", "versions", () => import("@/models/image").then((m) => m.ImageModel)],
+    ["Album", "name", () => import("@/models/album").then((m) => m.AlbumModel)],
+  ])("%s uses the new schema and the same connection", async (name, field, load) => {
+    const before = mongoose.model(name).collection;
+    const old = new Schema({}, { collection: before.name });
+    mongoose.model(name, old, undefined, { overwriteModels: true });
+    vi.resetModules();
+    // The reloaded file must get this same Mongoose, as it does in `next dev`.
+    vi.doMock("mongoose", () => mongoose);
+    const reloaded = await load();
+    expect(Object.keys(reloaded.schema.paths)).toContain(field);
+    expect(mongoose.model(name)).toBe(reloaded);
+    expect(reloaded.collection).toBe(before);
   });
 });
