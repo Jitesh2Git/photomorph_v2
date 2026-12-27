@@ -216,7 +216,15 @@ Plan: `docs/plans/phase-3.md` (reviewed 2026-12-27).
   - Note: `runAction()` (`lib/run-action.ts`) holds the session and input checks that the library's and the editor's actions share.
   - Gotcha: `proxy.ts` matched only `/library` itself; it now needs `/library/:path*`.
   - Gotcha: the server doesn't know the visitor's time zone, so `LocalTime` fills dates in in the browser.
-- [ ] 5. **Basic edits:** crop, rotate, flip, resize, filters
+- [x] 5. **Basic edits:** crop, rotate, flip, resize, filters
+  - Note: one panel per edit in `components/editor/` (`crop-tool`, `resize-tool`, `filters-tool`), all built on `Panel` and `PictureFrame`; rotate and flip save with one click. Step 6 adds its panels the same way.
+  - Note: `saveBasicEditAction` takes `{ id, from, edit }` (`lib/validation/editor.ts`) and calls `applyBasicEdit()`. Moving a box or a slider sends nothing; only saving does.
+  - Note: the crop box's maths is in `lib/transforms/crop-box.ts`. No new package. The fields under the shapes do the same as dragging, for the keyboard.
+  - Note: the filter preview is CSS (`lib/transforms/css-filter.ts`), compared with Cloudinary's results on a real photo: contrast and greyscale are the same, brightness, saturation and sepia are close.
+  - Note: `e2e/cloudinary-stub.ts` now answers `explicit`, keeps the transformations it was asked for (`previews`), and can fail (`failPreviews`).
+  - Note: each edit was tried once on a real photo locally.
+  - Gotcha: Next keeps the page you left hidden in memory, so in e2e look inside a region, or an image is found twice.
+  - Gotcha: lucide's old `FlipHorizontal2` icon means a horizontal axis, so it shows a vertical flip.
 - [ ] 6. **AI edits:** restore, upscale, background remove, AI limits
 - [ ] 7. **AI edits with a prompt:** fill, remove, recolor, object replace, background replace
 - [ ] 8. **Export:** format, quality, size

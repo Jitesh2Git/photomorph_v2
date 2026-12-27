@@ -26,6 +26,9 @@ const parseForm = (body: Buffer, contentType: string) =>
 
 export class CloudinaryStub {
   readonly assets = new Map<string, Asset>();
+  // The transformation of every preview the app asked for, and whether they fail.
+  readonly previews: string[] = [];
+  failPreviews = false;
   private readonly server = createServer(async (request, response) => {
     const { status, json } = await this.answer(request).catch((error) => ({
       status: 500,
@@ -92,6 +95,21 @@ export class CloudinaryStub {
     return { status: 200, json: asset };
   };
 
+  // Makes a preview of a file (`eager`), like uploader.explicit.
+  private explicit = (form: FormData | URLSearchParams) => {
+    const { signature, api_key, ...signed } = Object.fromEntries(form) as Record<string, string>;
+    const expected = cloudinary.utils.api_sign_request(signed, STUB_KEYS.apiSecret);
+    if (api_key !== STUB_KEYS.apiKey || signature !== expected) {
+      return { status: 401, json: { error: { message: "Invalid Signature" } } };
+    }
+    if (!this.assets.has(signed.public_id ?? "") || signed.type !== "authenticated") {
+      return { status: 404, json: { error: { message: "Not found" } } };
+    }
+    if (this.failPreviews) return { status: 200, json: { eager: [{ status: "failed" }] } };
+    this.previews.push(signed.eager ?? "");
+    return { status: 200, json: { eager: [{ transformation: signed.eager }] } };
+  };
+
   private delete = (ids: string[]) =>
     Object.fromEntries(
       ids.map((id) => [id, this.assets.delete(id) ? "deleted" : "not_found"] as const),
@@ -109,11 +127,13 @@ export class CloudinaryStub {
       if (String(form.get("file")).includes("missing")) return notFound;
       return this.upload(form, Buffer.alloc(0));
     }
-    if (path === `${API}/image/destroy`) {
-      const text = body.toString();
-      const form = request.headers["content-type"]?.startsWith("multipart")
+    const readForm = async () =>
+      request.headers["content-type"]?.startsWith("multipart")
         ? await parseForm(body, request.headers["content-type"])
-        : new URLSearchParams(text);
+        : new URLSearchParams(body.toString());
+    if (path === `${API}/image/explicit`) return this.explicit(await readForm());
+    if (path === `${API}/image/destroy`) {
+      const form = await readForm();
       const id = String(form.get("public_id"));
       return { status: 200, json: { result: this.assets.delete(id) ? "ok" : "not found" } };
     }
