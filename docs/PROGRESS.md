@@ -201,7 +201,14 @@ Plan: `docs/plans/phase-3.md` (reviewed 2026-12-27).
   - Note: `goToVersion()` (`lib/images.ts`) is ready; its server action comes with the button in step 4.
   - Note: checked on a throwaway MongoDB: an image from before step `008` can still be changed, bad versions are refused, and nobody can move another user's image to another version.
   - Note: for step 6: an AI edit that finishes while its image is being deleted must delete its own file.
-- [ ] 3. **Transforms:** the server table, saving basic edits, limits
+- [x] 3. **Transforms:** the server table, saving basic edits, limits
+  - Note: `lib/transforms/basic.ts` has each basic edit's Zod schema and how it becomes a Cloudinary transformation, with the new size. `applyBasicEdit()` (`lib/edits.ts`) checks the owner, hard stop and limits, has Cloudinary make the preview, then adds the version. `addVersion()` is for AI edits too.
+  - Note: its server action, and `explicit` in the e2e stand-in, come with the panels in step 5: nothing calls it before.
+  - Note: previews (`previewUrl`, also in the library's details) are now WebP at a fixed quality, so each is made and counted once.
+  - Note: live from this step: 150 uploads and 1,000 MB of downloads a day for everyone, 500 MB per user; 100 basic edits per user, 200 for everyone.
+  - Note: checked with real edits on Cloudinary and a throwaway MongoDB: seven edits in a row on one photo, a phone photo that has to be turned upright, and 50 versions saved at once.
+  - Gotcha: the real check found what the unit tests missed: flip and filters copied the old version's whole record, so its old edits replaced the new one. Look at the pictures, not only at "200 OK".
+  - Gotcha: `f_webp` with `q_auto` can send a JPEG. Cloudinary's sepia turns a photo yellow at low levels, so it's only on (80) or off.
 - [ ] 4. **Editor page:** before/after slider, timeline
 - [ ] 5. **Basic edits:** crop, rotate, flip, resize, filters
 - [ ] 6. **AI edits:** restore, upscale, background remove, AI limits

@@ -3,6 +3,8 @@
 // changing one here also needs a new setup step.
 export const ALLOWED_FORMATS = ["jpg", "png", "webp", "heic"] as const;
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+// Cloudinary's Free plan makes nothing larger.
+export const MAX_IMAGE_PIXELS = 25_000_000;
 export const MAX_TITLE_LENGTH = 255;
 export const MAX_TAGS = 20;
 export const MAX_TAG_LENGTH = 30;

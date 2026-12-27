@@ -1,7 +1,6 @@
 import "server-only";
-import type { ImageTransformationOptions } from "cloudinary";
 import { Types, type UpdateQuery } from "mongoose";
-import { deleteAsset, deleteAssets, imageUrl } from "@/lib/cloudinary";
+import { deleteAsset, deleteAssets, imageUrl, previewUrl } from "@/lib/cloudinary";
 import { getClient } from "@/lib/db";
 import { ADMIN_CALLS_FOR_UPKEEP, getHardStop, takeAdminCall } from "@/lib/hard-stops";
 import { MAX_DELETE } from "@/lib/image-limits";
@@ -23,14 +22,11 @@ const cursorOf = (image: { _id: Types.ObjectId; createdAt: Date }) =>
 
 // Signed on the server; f_auto also turns HEIC into something every browser shows. The
 // version's own edits come first, then the size to show it in.
-const shownUrl = (
-  { publicId, transformation }: ReturnType<typeof currentVersionOf>,
-  size: ImageTransformationOptions,
-) => {
-  const display = { ...size, fetch_format: "auto", quality: "auto" };
+const thumbnailUrl = ({ publicId, transformation }: ReturnType<typeof currentVersionOf>) => {
+  const small = { width: 400, height: 400, crop: "fill", fetch_format: "auto", quality: "auto" };
   return imageUrl(
     publicId,
-    transformation ? [{ raw_transformation: transformation }, display] : display,
+    transformation ? [{ raw_transformation: transformation }, small] : small,
   );
 };
 
@@ -87,8 +83,8 @@ export const getLibraryPage = async (userId: string, query: LibraryQuery) => {
         tags: image.tags,
         albumIds: image.albumIds.map(String),
         favourite: image.favourite,
-        thumbnailUrl: shownUrl(current, { width: 400, height: 400, crop: "fill" }),
-        previewUrl: shownUrl(current, { width: 1200, height: 1200, crop: "limit" }),
+        thumbnailUrl: thumbnailUrl(current),
+        previewUrl: previewUrl(current.publicId, current.transformation),
       };
     }),
   };

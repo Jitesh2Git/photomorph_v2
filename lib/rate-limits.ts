@@ -4,18 +4,22 @@ import { getDb } from "@/lib/db";
 const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
 
-// The daily limits matter because Cloudinary's usage figure can be a day old: 300 uploads
-// of up to 10 MB add at most 3 GB (3 credits), and ZIP downloads 2 GB (2 credits): together
-// the 5 credits left at the 80% stop.
+// The daily limits matter because Cloudinary's usage figure can be a day old, so one day of
+// everything has to fit in the 5 credits left at the 80% stop (decision 0010): uploads with
+// their thumbnails and previews 2, downloads 1, basic edits and exports 0.6, and 1.2 for AI
+// edits.
 const LIMITS = {
   upload: { max: 30, windowMs: 10 * MINUTE_MS },
   "upload-day": { max: 100, windowMs: DAY_MS },
-  "upload-day-everyone": { max: 300, windowMs: DAY_MS },
+  "upload-day-everyone": { max: 150, windowMs: DAY_MS },
   // Each check costs a Cloudinary Admin API call. Above `upload`, to allow for retries.
   "upload-check": { max: 45, windowMs: 10 * MINUTE_MS },
-  // Counted in megabytes, not uses.
-  "zip-mb-day": { max: 1000, windowMs: DAY_MS },
-  "zip-mb-day-everyone": { max: 2000, windowMs: DAY_MS },
+  // ZIPs, and later exports. Counted in megabytes, not uses.
+  "zip-mb-day": { max: 500, windowMs: DAY_MS },
+  "zip-mb-day-everyone": { max: 1000, windowMs: DAY_MS },
+  // Basic edits, and later exports.
+  "edit-day": { max: 100, windowMs: DAY_MS },
+  "edit-day-everyone": { max: 200, windowMs: DAY_MS },
 } as const;
 
 type RateLimit = { _id: string; count: number; expiresAt: Date };

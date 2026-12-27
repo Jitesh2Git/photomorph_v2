@@ -7,12 +7,13 @@ type Versioned = Pick<
   "publicId" | "format" | "width" | "height" | "bytes" | "currentVersion" | "versions"
 >;
 
-// What's needed to show the image's current version. Anything a version doesn't say is the
-// same as the original upload.
-export const currentVersionOf = (image: Versioned) => {
-  const version = image.versions.find(({ n }) => n === image.currentVersion);
-  const publicId = version?.publicId ?? image.publicId;
-  const transformation = version?.transformation ?? null;
+// What's needed to show or edit version `n`, or null if there's no such version. Anything a
+// version doesn't say is the same as the original upload.
+export const findVersion = (image: Versioned, n: number) => {
+  const version = image.versions.find((one) => one.n === n);
+  if (!version) return null;
+  const publicId = version.publicId ?? image.publicId;
+  const transformation = version.transformation ?? null;
   // The version that made the file, which basic edits on top of it don't repeat.
   const file =
     publicId === image.publicId
@@ -21,12 +22,27 @@ export const currentVersionOf = (image: Versioned) => {
   return {
     publicId,
     transformation,
-    width: version?.width ?? image.width,
-    height: version?.height ?? image.height,
+    width: version.width ?? image.width,
+    height: version.height ?? image.height,
     format: file?.format ?? image.format,
     // Nobody knows how big a basic edit is until it's exported.
     bytes: transformation ? null : (file?.bytes ?? null),
   };
+};
+
+// Falls back to the original, so one odd record can't break the whole library.
+export const currentVersionOf = (image: Versioned) => {
+  const { publicId, width, height, format, bytes } = image;
+  return (
+    findVersion(image, image.currentVersion) ?? {
+      publicId,
+      transformation: null,
+      width,
+      height,
+      format,
+      bytes,
+    }
+  );
 };
 
 // Every file the image has on Cloudinary, the original first. They must all be deleted

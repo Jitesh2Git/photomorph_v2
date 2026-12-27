@@ -26,7 +26,8 @@ export const decideHardStop = (usage: Reading, storage: Reading, now: Date): Har
 
 export const HARD_STOP_MESSAGES: Record<HardStop, string> = {
   cloudinary:
-    "Uploads and AI edits are paused: the app has used most of its free image quota. Your images are safe.",
-  storage: "New images are paused: the app's free storage is almost full. Your images are safe.",
-  unknown: "Uploads are unavailable right now. Try again in a minute.",
+    "Uploads and edits are paused: the app has used most of its free image quota. Your images are safe.",
+  storage:
+    "New images and edits are paused: the app's free storage is almost full. Your images are safe.",
+  unknown: "Uploads and edits are unavailable right now. Try again in a minute.",
 };

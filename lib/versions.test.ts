@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { currentVersionOf, filesOf } from "@/lib/versions";
+import { currentVersionOf, filesOf, findVersion } from "@/lib/versions";
 import { ImageModel } from "@/models/image";
 
 vi.mock("server-only", () => ({}));
@@ -58,6 +58,13 @@ describe("currentVersionOf", () => {
       ...{ publicId: result, transformation: "a_90" },
       ...{ width: 300, height: 400, format: "jpg", bytes: null },
     });
+  });
+});
+
+describe("findVersion", () => {
+  it("finds any version, not only the current one", () => {
+    expect(findVersion(image(4), 2)?.width).toBe(400);
+    expect(findVersion(image(4), 5)).toBeNull();
   });
 });
 

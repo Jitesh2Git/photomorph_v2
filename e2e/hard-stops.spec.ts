@@ -6,7 +6,7 @@ test.afterEach(async () => {
 });
 
 test("a banner shows once 80% of the Cloudinary quota is used", async ({ page }) => {
-  const banner = page.getByText("Uploads and AI edits are paused");
+  const banner = page.getByText("Uploads and edits are paused");
 
   // "Sign in" streams in from the server like the banner does, so once it's there an
   // absent banner means there is none, not that it's still on its way.
