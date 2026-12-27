@@ -7,3 +7,5 @@ export const MAX_TITLE_LENGTH = 255;
 export const MAX_TAGS = 20;
 export const MAX_TAG_LENGTH = 30;
 export const MAX_ALBUM_NAME_LENGTH = 50;
+// Only checked in lib/albums.ts: enough for anyone, and it keeps the page short.
+export const MAX_ALBUMS = 50;

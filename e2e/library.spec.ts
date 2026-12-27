@@ -78,12 +78,69 @@ test("the grid pages, sorts, filters and renames", async ({ page }) => {
   await page.reload();
   await expect(grid.getByText("3 images")).toBeVisible();
 
-  await grid.getByRole("button", { name: "Image 1" }).click();
+  await grid.getByRole("button", { name: "Image 1", exact: true }).click();
   const details = page.getByRole("dialog");
   await expect(details.getByText("JPG · 800 × 600 · 121 KB")).toBeVisible();
   await details.getByLabel("Title").fill("Sunset");
-  await details.getByRole("button", { name: "Save" }).click();
+  await details.getByRole("button", { name: "Save title" }).click();
   await expect(details.getByRole("heading", { name: "Sunset" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(grid.getByRole("button", { name: "Sunset" })).toBeVisible();
+  await expect(grid.getByRole("button", { name: "Sunset", exact: true })).toBeVisible();
+});
+
+test("favourites, tags and albums organise the library", async ({ page }) => {
+  const pixel = Buffer.from("R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==", "base64");
+  await page.route("https://res.cloudinary.com/**", (route) =>
+    route.fulfill({ contentType: "image/gif", body: pixel }),
+  );
+  await seedImages(await signUp(page, "Organise User"), 4);
+  await page.goto("/library", { waitUntil: "networkidle" });
+  const grid = page.getByRole("region", { name: "Your images" });
+  const details = page.getByRole("dialog");
+
+  // Image 1 is a favourite already.
+  const favourite = grid.getByRole("button", { name: "Favourite Image 4" });
+  await favourite.click();
+  await expect(favourite).toHaveAttribute("aria-pressed", "true");
+  await grid.getByRole("link", { name: "Favourites" }).click();
+  await expect(grid.getByText("2 images")).toBeVisible();
+  await grid.getByRole("link", { name: "Favourites" }).click();
+  await expect(grid.getByText("4 images")).toBeVisible();
+
+  await grid.getByRole("button", { name: "New album" }).click();
+  await details.getByLabel("Album name").fill("Trips");
+  await details.getByRole("button", { name: "Save album" }).click();
+  await expect(grid.getByRole("link", { name: "Trips" })).toBeVisible();
+  // The same name in other letters is the same album.
+  await grid.getByRole("button", { name: "New album" }).click();
+  await details.getByLabel("Album name").fill("TRIPS");
+  await details.getByRole("button", { name: "Save album" }).click();
+  await expect(details.getByText("You already have an album with this name.")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await grid.getByRole("button", { name: "Image 4", exact: true }).click();
+  await details.getByLabel("Tags").fill("Sunset, city, sunset");
+  await details.getByRole("button", { name: "Save tags" }).click();
+  await expect(details.getByLabel("Tags")).toHaveValue("sunset, city");
+  await details.getByRole("checkbox", { name: "Trips" }).click();
+  await expect(details.getByRole("checkbox", { name: "Trips" })).toBeChecked();
+  await page.keyboard.press("Escape");
+
+  await grid.getByRole("link", { name: "#city" }).click();
+  await expect(grid.getByText("1 image", { exact: true })).toBeVisible();
+  await grid.getByRole("link", { name: "Clear filters" }).click();
+  await grid.getByRole("link", { name: "Trips" }).click();
+  await expect(grid.getByText("1 image", { exact: true })).toBeVisible();
+
+  await grid.getByRole("button", { name: "Rename album" }).click();
+  await details.getByLabel("Album name").fill("Holidays");
+  await details.getByRole("button", { name: "Save album" }).click();
+  await expect(grid.getByRole("link", { name: "Holidays" })).toBeVisible();
+
+  // Deleting the album keeps its image.
+  await grid.getByRole("button", { name: "Delete album" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page).toHaveURL("/library");
+  await expect(grid.getByText("4 images")).toBeVisible();
+  await expect(grid.getByRole("link", { name: "Holidays" })).toBeHidden();
 });

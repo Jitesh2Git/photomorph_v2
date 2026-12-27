@@ -1,8 +1,12 @@
 "use client";
 
 import Image from "next/image";
-import DeleteImage from "@/components/library/delete-image";
+import { deleteImageAction } from "@/app/library/actions";
+import AlbumCheckboxes from "@/components/library/album-checkboxes";
+import ConfirmDelete from "@/components/library/confirm-delete";
+import FavouriteButton from "@/components/library/favourite-button";
 import RenameForm from "@/components/library/rename-form";
+import TagsForm from "@/components/library/tags-form";
 import {
   Dialog,
   DialogContent,
@@ -10,16 +14,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import type { LibraryAlbum } from "@/lib/albums";
 import type { LibraryImage } from "@/lib/images";
 
-type Props = { image: LibraryImage; onClose: () => void };
+type Props = { image: LibraryImage; albums: LibraryAlbum[]; onClose: () => void };
 
 const formatBytes = (bytes: number) =>
   bytes < 1024 * 1024
     ? `${Math.max(1, Math.round(bytes / 1024))} KB`
     : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 
-const ImageDetails = ({ image, onClose }: Props) => {
+const ImageDetails = ({ image, albums, onClose }: Props) => {
   const added = new Date(image.createdAt).toLocaleDateString(undefined, { dateStyle: "medium" });
 
   return (
@@ -41,7 +46,18 @@ const ImageDetails = ({ image, onClose }: Props) => {
           className="max-h-[50dvh] w-full rounded-lg bg-muted object-contain"
         />
         <RenameForm id={image.id} title={image.title} />
-        <DeleteImage id={image.id} />
+        <TagsForm id={image.id} tags={image.tags} />
+        <AlbumCheckboxes id={image.id} albumIds={image.albumIds} albums={albums} />
+        <div className="flex items-center justify-between">
+          <ConfirmDelete
+            label="Delete image"
+            heading="Delete this image?"
+            description="The image and its versions are deleted for good."
+            failure="The image couldn't be deleted. Try again."
+            onDelete={() => deleteImageAction({ id: image.id })}
+          />
+          <FavouriteButton id={image.id} title={image.title} favourite={image.favourite} />
+        </div>
       </DialogContent>
     </Dialog>
   );

@@ -149,7 +149,11 @@ Plan: `docs/plans/phase-2.md` (reviewed 2026-12-13; decision 0008: one Cloudinar
   - Note: the details dialog shows the original's format, size and date, and can rename or delete one image (Cloudinary first, then MongoDB). Every query filters by owner, and someone else's image answers "Image not found".
   - Note: checked on a throwaway MongoDB: 95 images with shared times page without gaps or repeats, both ways. In a browser with real files: a HEIC shows (`f_auto`), and a deleted image is gone from Cloudinary.
   - Gotcha: a Playwright script that uses a page right after loading it can act before React is ready, and nothing happens. Wait for `networkidle` first.
-- [ ] 8. **Organise:** albums, tags, favourites
+- [x] 8. **Organise:** albums, tags, favourites
+  - Note: the actions are in `app/library/organise-actions.ts`, all through one `run()` helper (session, Zod check, work, refresh). Albums are in `lib/albums.ts`; adding an image to an album checks that the user owns both.
+  - Note: tags are typed with commas and saved lowercase, each once. Up to 50 albums per user (`MAX_ALBUMS`), checked only in the app. Deleting an album keeps its images.
+  - Note: `ConfirmDelete` replaces step 7's `DeleteImage`, so images and albums share one "are you sure?" dialog. The grid's first five thumbnails load at once (Next.js's LCP warning).
+  - Gotcha: Playwright matches names by part: "Image 1" also finds "Favourite Image 1". Use `exact: true`.
 - [ ] 9. **Multi-select:** delete, ZIP in the browser
 - [ ] 10. **Avatar**
 - 11. **Account clean-up:** moved to step 4b
