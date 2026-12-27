@@ -85,8 +85,8 @@ A signed-in user has a private image library: upload images (drag and drop, file
   - `versions`, which holds only the original;
   - `createdAt`.
 
-  Indexes: `{ ownerId: 1, createdAt: -1 }` for the grid, `{ ownerId: 1, tags: 1 }`, `{ ownerId: 1, albumIds: 1 }`, `{ ownerId: 1, favourite: 1 }`, and a unique `publicId`. Validator in `004-images`.
-- **`albums`:** `ownerId`, `name` (1–50 characters, unique per owner), `createdAt`. Validator and index in `005-albums`.
+  Indexes: `{ ownerId: 1, createdAt: -1, _id: -1 }` for the grid, the same with `tags`, `albumIds` or `favourite` after `ownerId` for each filter, and a unique `publicId`. Validator in `004-images`.
+- **`albums`:** `ownerId`, `name` (1–50 characters, unique per owner, ignoring case), `createdAt`. Validator and index in `005-albums`.
 - **`app_state`:**
   - `{ _id: "cloudinary_usage", usedPercent, checkedAt }`;
   - `{ _id: "atlas_storage", usedBytes, checkedAt }`;
@@ -162,7 +162,7 @@ A signed-in user has a private image library: upload images (drag and drop, file
 
 ## Steps
 
-Each merge deploys. So the Cloudinary keys must be in Vercel before step 4, and the hard stops land **before** uploads can reach production.
+Each merge deploys. So the Cloudinary keys must be in Vercel before step 4, and the hard stops land **before** uploads can reach production. Account clean-up lands before them too (step 4b, moved from step 11), so an account deleted on the live site never leaves its images behind.
 
 | #   | Branch                 | What                                                                                                                                                                                              | Checked by                                                           |
 | --- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
@@ -170,14 +170,15 @@ Each merge deploys. So the Cloudinary keys must be in Vercel before step 4, and 
 | 1   | `chore/cloudinary`     | Cloudinary account (user), strict transformations, env vars local + Vercel, `lib/cloudinary.ts`, a spike script: authenticated vs upload type with signed on-the-fly transforms, `usage()` fields | Spike output; decision note on the delivery type                     |
 | 2   | `feat/image-models`    | `models/image.ts`, `models/album.ts`, setup steps `004-images`, `005-albums`                                                                                                                      | Validators reject bad documents; Vitest                              |
 | 3   | `feat/hard-stops`      | `app_state` (`006`), Cloudinary usage, Atlas storage and Admin API guards, banner                                                                                                                 | Forced threshold shows the banner and refuses; Vitest                |
-| 4   | `feat/upload-signing`  | `user_rate_limits` (`007`), `requestUpload`, `completeUpload`                                                                                                                                     | Upload with curl + the signature; a wrong format/size is deleted     |
+| 4a  | `feat/upload-signing`  | `user_rate_limits` (`007`), `requestUpload`, `completeUpload`                                                                                                                                     | Upload with curl + the signature; a wrong format/size is deleted     |
+| 4b  | `feat/account-cleanup` | `beforeDelete`: Cloudinary prefix, images, albums, rate limits                                                                                                                                    | Delete an account with images: nothing left in Cloudinary or MongoDB |
 | 5   | `feat/upload-ui`       | `/library` page shell, drag and drop, picker, paste, progress, upload queue                                                                                                                       | Upload 3 files in the browser, locally and in production             |
 | 6   | `feat/url-import`      | `importFromUrl` and its form                                                                                                                                                                      | Import a public image URL; a non-image URL is refused                |
 | 7   | `feat/library-grid`    | Grid, signed thumbnails, pagination, image details, filters in the URL                                                                                                                            | 50+ images page correctly; filters survive reload                    |
 | 8   | `feat/organise`        | Albums, tags, favourites                                                                                                                                                                          | Create album, tag, favourite, filter by each                         |
 | 9   | `feat/multi-select`    | Select mode, delete selected, ZIP selected (client-zip)                                                                                                                                           | Delete 3 (gone in Cloudinary too); ZIP opens with the originals      |
 | 10  | `feat/avatar`          | Avatar upload on the profile page, header avatar                                                                                                                                                  | Avatar shows in the header; replacing it overwrites                  |
-| 11  | `feat/account-cleanup` | `beforeDelete`: Cloudinary prefix, images, albums, rate limits                                                                                                                                    | Delete an account with images: nothing left in Cloudinary or MongoDB |
+| 11  | –                      | Moved to step 4b (2026-12-27)                                                                                                                                                                     | –                                                                    |
 | 12  | `test/library-e2e`     | Playwright library specs (two users, filters, banner)                                                                                                                                             | CI green                                                             |
 | 13  | `chore/phase-2-review` | CLAUDE.md, PROGRESS, diagrams, tag `v0.2.0`                                                                                                                                                       | Tag on GitHub                                                        |
 

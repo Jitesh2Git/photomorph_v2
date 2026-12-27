@@ -2,6 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { v2 as cloudinary, type TransformationOptions } from "cloudinary";
 import { env } from "@/lib/env";
+import { ALLOWED_FORMATS } from "@/lib/image-limits";
 
 cloudinary.config({
   cloud_name: env.CLOUDINARY_CLOUD_NAME,
@@ -12,8 +13,6 @@ cloudinary.config({
 
 // Private delivery: the original and every version of it need a signed URL.
 const DELIVERY_TYPE = "authenticated";
-
-export const ALLOWED_FORMATS = ["jpg", "png", "webp", "heic"] as const;
 
 // Everything a user owns lives under this folder. The id must come from the session.
 // The check matters: deleteUserAssets deletes by this prefix.

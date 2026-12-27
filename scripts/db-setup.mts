@@ -7,9 +7,11 @@ import { MongoClient } from "mongodb";
 import { step as auth } from "./db-setup/001-auth.mts";
 import { step as username } from "./db-setup/002-username.mts";
 import { step as rateLimits } from "./db-setup/003-rate-limits.mts";
+import { step as images } from "./db-setup/004-images.mts";
+import { step as albums } from "./db-setup/005-albums.mts";
 import type { SetupStep } from "./db-setup/lib.mts";
 
-const steps: SetupStep[] = [auth, username, rateLimits];
+const steps: SetupStep[] = [auth, username, rateLimits, images, albums];
 
 // The shell's MONGODB_URI wins over .env.local (loadEnvFile doesn't override).
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
