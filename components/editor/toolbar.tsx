@@ -13,7 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import type { BasicEdit } from "@/lib/transforms/basic";
 
-export type Tool = "crop" | "resize" | "filters";
+export type BasicTool = "crop" | "resize" | "filters";
 
 const TOOLS = [
   { tool: "crop", name: "Crop", Icon: Crop },
@@ -39,9 +39,10 @@ const AT_ONCE: { name: string; Icon: typeof Crop; edit: BasicEdit }[] = [
 ];
 
 type Props = {
-  open: Tool | null;
+  // Any open panel, an AI edit's too.
+  open: string | null;
   busy: boolean;
-  onOpen: (tool: Tool | null) => void;
+  onOpen: (tool: BasicTool | null) => void;
   onSave: (edit: BasicEdit) => void;
 };
 

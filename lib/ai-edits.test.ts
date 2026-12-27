@@ -127,6 +127,20 @@ describe("applyAiEdit", () => {
     expect(mocks.deleteAsset).toHaveBeenCalledWith(fileId);
   });
 
+  it("says when the object to replace isn't found", async () => {
+    mocks.makeAiFile.mockRejectedValue({ http_code: 400 });
+    const replace = { op: "object-replace" as const, params: { from: "bee", to: "bird" } };
+    const result = await applyAiEdit(userId, imageId, 1, replace);
+    expect(result).toMatchObject({ ok: false, message: expect.stringContaining("“bee”") });
+  });
+
+  it("counts replacing a background as a background edit too", async () => {
+    mocks.getUsage.mockResolvedValue({ cloudinary_ai: { usage: 12 } });
+    const replace = { op: "background-replace" as const, params: {} };
+    expect(await applyAiEdit(userId, imageId, 1, replace)).toMatchObject({ ok: false });
+    expect(mocks.makeAiFile).not.toHaveBeenCalled();
+  });
+
   it("deletes a result that breaks the rules, or that no version can use", async () => {
     mocks.makeAiFile.mockResolvedValueOnce({ ...file, bytes: 11 * 1024 * 1024 });
     expect(await applyAiEdit(userId, imageId, 1, restore)).toMatchObject({ ok: false });

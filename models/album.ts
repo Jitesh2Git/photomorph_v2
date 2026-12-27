@@ -1,5 +1,5 @@
 import "server-only";
-import { type InferSchemaType, type Model, model, models, Schema } from "mongoose";
+import { type InferSchemaType, model, Schema } from "mongoose";
 import { MAX_ALBUM_NAME_LENGTH } from "@/lib/image-limits";
 
 // An album is only a name: images point to it with `albumIds`, so one image can be in
@@ -19,5 +19,8 @@ const albumSchema = new Schema(
 
 export type AlbumFields = InferSchemaType<typeof albumSchema>;
 
-export const AlbumModel =
-  (models.Album as Model<AlbumFields> | undefined) ?? model<AlbumFields>("Album", albumSchema);
+// Hot reload runs this file again. The new model must replace the old one, which would
+// silently drop any field it doesn't know.
+export const AlbumModel = model<AlbumFields>("Album", albumSchema, undefined, {
+  overwriteModels: true,
+});

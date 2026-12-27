@@ -233,10 +233,19 @@ Plan: `docs/plans/phase-3.md` (reviewed 2026-12-27).
   - Note: tried on a real phone photo stored sideways: upscale, restore, turn and background removal, looking at every picture except restore's.
   - Gotcha: upscale fills see-through parts with white, so AI edits are off once the background is removed. An uploaded PNG with see-through parts isn't recognised: upscale makes it white, restore refuses it.
   - Gotcha: with `allowed_formats`, Cloudinary keeps the source's format if it's in the list and ignores `format`. Cut-outs were saved as JPG, with a background again, until only the wanted format was allowed. The stand-in now does the same.
-- [ ] 7. **AI edits with a prompt:** fill, remove, recolor, object replace, background replace
+- [x] 7. **AI edits with a prompt:** fill, remove, recolor, object replace, background replace
+  - Note: built and tested against the stand-in on 2026-12-27. The test on real photos was put off to step 10.
+  - Note: the five edits are in the table in `lib/transforms/ai.ts`; one panel, `components/editor/ai-tool.tsx`, serves them all. It uses the server's own checks to show problems.
+  - Note: prompts take letters of any language, digits, spaces, hyphens and apostrophes, up to 100 characters. Everything that means something in a transformation is refused, tested sign by sign.
+  - Note: fill keeps the picture's size and adds to two sides, up to 25 megapixels in all. Replacing the background also works on a cut-out, and makes it a normal picture again.
+  - Note: replacing a background counts towards the background limits (3 a day, 12 a month) until the real test shows whether it uses the add-on.
+  - Note: tried on a real photo on 2026-12-27 (remove, twice): the dog went completely; asked for "orange ball", the AI removed the yellow-green one. Fill, recolor and both replaces haven't run in the app yet.
+  - Gotcha: AI edits seemed to change nothing on a dev server started before step 2. Hot reload kept the old Mongoose model, which silently dropped the new fields (file, size, parent), so the editor showed the original. The models now replace the old one (`overwriteModels`). `deleteModel` would be wrong: it also drops the collection's connection.
+  - Gotcha: remove and recolor answer with the unchanged photo when they don't find the object, so the panel says so beforehand. Object replace refuses, and says which word wasn't found.
 - [ ] 8. **Export:** format, quality, size
 - [ ] 9. **Editor e2e**
 - [ ] 10. **Phase review:** tag `v0.3.0`
+  - Before the `v0.3.0` tag: try fill, recolor, object replace and background replace on a real photo (450 transformations, so over two days or with the local count cleared), and see whether background replace uses the add-on.
 
 ## Phase 4: Credits and Stripe
 

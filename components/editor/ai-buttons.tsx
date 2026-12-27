@@ -1,46 +1,81 @@
 "use client";
 
-import { ImageUpscale, Scissors, Sparkles } from "lucide-react";
+import {
+  Eraser,
+  ImageUpscale,
+  Mountain,
+  PaintBucket,
+  Replace,
+  Scissors,
+  Sparkles,
+  UnfoldHorizontal,
+} from "lucide-react";
+import { type AiToolOp, isAiTool } from "@/components/editor/ai-tool";
 import { Button } from "@/components/ui/button";
-import { type AiEdit, type AiSource, planAiEdit } from "@/lib/transforms/ai";
+import { type AiEdit, type AiOp, type AiSource, aiProblem } from "@/lib/transforms/ai";
 
-const EDITS: { name: string; Icon: typeof Sparkles; edit: AiEdit }[] = [
-  { name: "Restore", Icon: Sparkles, edit: { op: "restore", params: {} } },
-  { name: "Upscale", Icon: ImageUpscale, edit: { op: "upscale", params: {} } },
-  { name: "Remove background", Icon: Scissors, edit: { op: "background-remove", params: {} } },
+const EDITS: { op: AiOp; name: string; Icon: typeof Sparkles }[] = [
+  { op: "restore", name: "Restore", Icon: Sparkles },
+  { op: "upscale", name: "Upscale", Icon: ImageUpscale },
+  { op: "background-remove", name: "Remove background", Icon: Scissors },
+  { op: "background-replace", name: "Replace background", Icon: Mountain },
+  { op: "fill", name: "Fill", Icon: UnfoldHorizontal },
+  { op: "remove", name: "Remove object", Icon: Eraser },
+  { op: "object-replace", name: "Replace object", Icon: Replace },
+  { op: "recolor", name: "Recolour", Icon: PaintBucket },
 ];
 
 type Props = {
   source: AiSource;
   // The AI edit that's running now.
-  running: AiEdit["op"] | null;
-  disabled: boolean;
+  running: AiOp | null;
+  // Any open panel.
+  open: string | null;
+  busy: boolean;
+  onOpen: (tool: AiToolOp | null) => void;
   onRun: (edit: AiEdit) => void;
 };
 
-// The AI edits with nothing to set: a click runs them.
-const AiButtons = ({ source, running, disabled, onRun }: Props) => {
-  const edits = EDITS.map((one) => {
-    const plan = planAiEdit(one.edit, source);
-    return { ...one, problem: "message" in plan ? plan.message : null };
-  });
+const AiButtons = ({ source, running, open, busy, onOpen, onRun }: Props) => {
+  const edits = EDITS.map((one) => ({
+    ...one,
+    problem: aiProblem(one.op, source)?.message ?? null,
+  }));
   // Edits with the same problem say it once.
   const problems = [...new Set(edits.flatMap(({ problem }) => problem ?? []))];
 
   return (
     <section aria-label="AI edits" className="flex flex-col gap-2">
       <div className="flex flex-wrap gap-2">
-        {edits.map(({ name, Icon, edit, problem }) => (
-          <Button
-            key={edit.op}
-            variant="outline"
-            disabled={disabled || problem !== null}
-            onClick={() => onRun(edit)}
-          >
-            <Icon aria-hidden />
-            {running === edit.op ? "Working…" : name}
-          </Button>
-        ))}
+        {edits.map(({ op, name, Icon, problem }) => {
+          const content = (
+            <>
+              <Icon aria-hidden />
+              {running === op ? "Working…" : name}
+            </>
+          );
+          return isAiTool(op) ? (
+            <Button
+              key={op}
+              variant={open === op ? "default" : "outline"}
+              aria-pressed={open === op}
+              disabled={busy || problem !== null}
+              onClick={() => onOpen(open === op ? null : op)}
+            >
+              {content}
+            </Button>
+          ) : (
+            // Nothing to set: a click runs it, unless a panel has changes to lose.
+            <Button
+              key={op}
+              variant="outline"
+              disabled={busy || open !== null || problem !== null}
+              onClick={() => onRun({ op, params: {} })}
+            >
+              {content}
+            </Button>
+          );
+        })}
       </div>
       {running ? (
         <p role="status" className="text-sm text-muted-foreground">

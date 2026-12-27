@@ -11,6 +11,8 @@ export type ToolProps = {
 type Props = {
   label: string;
   save: string;
+  // On the button while it works.
+  saving?: string;
   busy: boolean;
   canSave: boolean;
   onSave: () => void;
@@ -19,7 +21,16 @@ type Props = {
 };
 
 // The settings of one edit, with its Save and Cancel buttons.
-const Panel = ({ label, save, busy, canSave, onSave, onCancel, children }: Props) => {
+const Panel = ({
+  label,
+  save,
+  saving = "Saving…",
+  busy,
+  canSave,
+  onSave,
+  onCancel,
+  children,
+}: Props) => {
   return (
     <form
       aria-label={label}
@@ -33,7 +44,7 @@ const Panel = ({ label, save, busy, canSave, onSave, onCancel, children }: Props
       {children}
       <div className="flex gap-2">
         <Button type="submit" disabled={busy || !canSave}>
-          {busy ? "Saving…" : save}
+          {busy ? saving : save}
         </Button>
         <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>
           Cancel

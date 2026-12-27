@@ -25,19 +25,19 @@ const ASK_EVERY_MS = 5_000;
 const MAX_BACKGROUND_REMOVALS = 12;
 const addOnSchema = z.object({ cloudinary_ai: z.object({ usage: z.number().min(0) }) });
 
-const mayRemoveBackground = async () => {
+const mayUseAddOn = async () => {
   if (!(await takeFromLimit("app", "background-remove-day-everyone"))) {
     return refuse(
-      "The app has reached today's limit for removing backgrounds. Try again tomorrow.",
+      "The app has reached today's limit for changing backgrounds. Try again tomorrow.",
     );
   }
   // Without a figure, it stops to be safe.
   const usage = (await takeAdminCall(ADMIN_CALLS_FOR_UPKEEP))
     ? addOnSchema.safeParse(await getUsage().catch(() => null))
     : null;
-  if (!usage?.success) return refuse("Removing backgrounds is unavailable right now.");
+  if (!usage?.success) return refuse("Changing backgrounds is unavailable right now.");
   if (usage.data.cloudinary_ai.usage >= MAX_BACKGROUND_REMOVALS) {
-    return refuse("The app has used this month's background removals. Try again next month.");
+    return refuse("The app has used this month's background edits. Try again next month.");
   }
   return null;
 };
@@ -47,8 +47,9 @@ const mayRemoveBackground = async () => {
 const checkMayRun = async (userId: string, op: AiEdit["op"], cost: number) => {
   const stop = await getHardStop();
   if (stop) return refuse(HARD_STOP_MESSAGES[stop]);
-  if (op === "background-remove") {
-    const refusal = await mayRemoveBackground();
+  // Replacing a background may use the add-on too: Cloudinary's docs don't say.
+  if (op === "background-remove" || op === "background-replace") {
+    const refusal = await mayUseAddOn();
     if (refusal) return refusal;
   }
   if (!(await takeFromLimit(userId, "ai-day", cost))) {
@@ -77,18 +78,19 @@ type Source = Parameters<typeof makeAiFile>[1];
 type Wanted = Pick<Parameters<typeof makeAiFile>[2], "publicId" | "format" | "transformation">;
 
 // What Cloudinary says about the finished file, or why there's none.
-const makeFile = async (userId: string, source: Source, wanted: Wanted) => {
+const makeFile = async (
+  userId: string,
+  source: Source,
+  wanted: Wanted,
+  ifRefused = "This edit doesn't work on this image. It may have transparent parts, or the result is too large.",
+) => {
   const until = Date.now() + GIVE_UP_AFTER_MS;
   try {
     const file = await makeAiFile(userId, source, { ...wanted, timeout: CALL_MS });
     if (file.status !== "pending") return { ok: true as const, file: file as unknown };
   } catch (error) {
     const code = httpCode(error);
-    if (code === 400) {
-      return refuse(
-        "This edit doesn't work on this image. It may have transparent parts, or the result is too large.",
-      );
-    }
+    if (code === 400) return refuse(ifRefused);
     // 499: our own timeout, 420: still working. Both files can still arrive.
     if (code !== 499 && code !== 420) return FAILED;
   }
@@ -122,6 +124,7 @@ export const applyAiEdit = async (userId: string, imageId: string, from: number,
       userId,
       { publicId: sourceId, format, edits, isOriginal: sourceId === image.publicId },
       { publicId, format: plan.format, transformation: plan.transformation },
+      plan.ifRefused,
     );
     if (!made.ok) {
       await discard();
