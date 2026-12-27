@@ -23,6 +23,19 @@ export const userFolder = (userId: string) => {
 
 export const newPublicId = (userId: string) => `${userFolder(userId)}/${randomUUID()}`;
 
+// A profile picture's name can't be mistaken for a library image's, so finishing an upload
+// as one never makes it the other too.
+export const newAvatarId = (userId: string) => `${userFolder(userId)}/avatar-${randomUUID()}`;
+
+// Whether `publicId` is exactly a name made above for this user, with nothing in between
+// (like "../") that could lead to someone else's folder.
+const isNamed = (publicId: string, start: string) =>
+  publicId.startsWith(start) && /^[0-9a-f-]{36}$/.test(publicId.slice(start.length));
+export const isImageId = (userId: string, publicId: string) =>
+  isNamed(publicId, `${userFolder(userId)}/`);
+export const isAvatarId = (userId: string, publicId: string) =>
+  isNamed(publicId, `${userFolder(userId)}/avatar-`);
+
 // What every upload is held to, whether the browser or this server sends it.
 const uploadParams = (userId: string, publicId: string) => {
   const folder = userFolder(userId);

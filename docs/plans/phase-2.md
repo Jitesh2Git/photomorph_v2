@@ -135,7 +135,7 @@ A signed-in user has a private image library: upload images (drag and drop, file
   - checkbox mode;
   - **delete selected** (at most 100 at once; Cloudinary destroy, then MongoDB);
   - **ZIP selected** (at most 20 images): built **in the browser** with `client-zip` from signed original URLs, because Cloudinary's Free plan blocks archive delivery.
-- **Avatar:** the profile page uploads to `<root>/users/<userId>/avatar`, overwriting the old one, through the same signed flow. `users.image` is set on the server after the check.
+- **Avatar:** the profile page uploads to `<root>/users/<userId>/avatar-<uuid>` through the same signed flow; the old file is deleted afterwards (not overwritten: a signed form lasts an hour, so the file could be swapped after the check). `users.image` is set on the server after the check.
 - **Account deletion:** Better Auth's `user.deleteUser.beforeDelete` deletes the user's Cloudinary assets by prefix, then their `images`, `albums` and `user_rate_limits` (CLAUDE.md rule).
 
 ### Hard stops

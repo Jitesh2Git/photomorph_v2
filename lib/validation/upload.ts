@@ -29,6 +29,8 @@ export const completeUploadSchema = z.object({
   fileName: z.string().max(1000),
 });
 
+export const completeAvatarSchema = completeUploadSchema.pick({ publicId: true });
+
 export const importUrlSchema = z.object({
   url: z
     .string()

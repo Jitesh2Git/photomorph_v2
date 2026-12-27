@@ -3,7 +3,6 @@
 import { Images, LogOut, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -13,19 +12,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import UserAvatar from "@/components/user-avatar";
 import { authClient } from "@/lib/auth-client";
 
-type Props = { name: string; email: string };
+type Props = { name: string; email: string; avatarUrl: string | null };
 
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("") || "?";
-
-const UserMenuDropdown = ({ name, email }: Props) => {
+const UserMenuDropdown = ({ name, email, avatarUrl }: Props) => {
   const [signingOut, setSigningOut] = useState(false);
 
   const signOut = async () => {
@@ -39,9 +31,7 @@ const UserMenuDropdown = ({ name, email }: Props) => {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon" className="rounded-full" aria-label="Account menu">
-          <Avatar>
-            <AvatarFallback>{initials(name)}</AvatarFallback>
-          </Avatar>
+          <UserAvatar name={name} url={avatarUrl} />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">

@@ -1,24 +1,25 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import AvatarForm from "@/components/profile/avatar-form";
 import ChangePasswordForm from "@/components/profile/change-password-form";
 import DeleteAccount from "@/components/profile/delete-account";
 import ProfileForm from "@/components/profile/profile-form";
-import { getAuth } from "@/lib/auth";
+import { avatarUrl } from "@/lib/avatars";
+import { getUser } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Profile" };
 
 // The page checks the session itself: proxy.ts redirects early, but it's only a
 // convenience, never the guard.
 const ProfileSections = async () => {
-  const auth = await getAuth();
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) redirect("/sign-in");
+  const user = await getUser();
+  if (!user) redirect("/sign-in");
 
   return (
     <>
-      <ProfileForm name={session.user.name} username={session.user.username ?? ""} />
+      <AvatarForm name={user.name} avatarUrl={avatarUrl(user)} />
+      <ProfileForm name={user.name} username={user.username ?? ""} />
       <ChangePasswordForm />
       <DeleteAccount />
     </>
