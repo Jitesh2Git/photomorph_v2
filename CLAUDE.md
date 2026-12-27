@@ -18,6 +18,8 @@ It's a from-scratch rebuild of PhotoMorph v1, which had serious security holes; 
 
 ## Working mode: LEARNING MODE (read this first)
 
+**Paused since 2026-12-27:** the user asked Claude to write the code itself until they say they want to copy and paste again. Claude makes the changes, runs the checks and explains them; account, dashboard and secret steps, commits, pushes and PRs stay with the user. The rules below apply again once they say so.
+
 The user is building this **by hand to learn**. Unless the user explicitly says "you do it" (or similar) for a specific step:
 
 1. **Explain the next step:** what it is, why it matters, and the exact command or code to write. Keep it short. Check current docs, `npm view` or `--help` for flags and versions rather than assuming them, because tools change. Put "📍 where to run it" above every block of commands (the repo root by default: this is a single app, so there's no `--filter`). Give config and source files whole, ready to paste, rather than placeholders or fragments to merge. Explanations go in the chat, never in a separate guide file.
@@ -53,6 +55,7 @@ Project skills for this loop (`.claude/skills/`, excluded from Biome so it can't
 - **Database:** collections are plural snake_case (`users`, `credit_ledger`), fields camelCase. Every collection's rules (validator, indexes) come from a numbered step in `scripts/db-setup/` (`NNN-name.mts`, exporting `step`, added to the `steps` list in `scripts/db-setup.mts`); never edit an applied step, add a new one. Better Auth creates its own indexes on startup (`users.email`, `users.username`, `sessions.token`, the `userId` and `identifier` lookups, `rate_limits.key`): never add another index on those fields. Validators allow extra fields, so Better Auth plugins can add some.
 - **Secrets:** never commit `.env*` files. Only `.env.example` with placeholder values is committed.
 - **Environments:** exactly two, local (Docker MongoDB on the Mac) and prod (Vercel + Atlas M0, set up in Phase 1 step 13). They never share data or secrets. Tests use `photomorph_test`. Cloudinary (from Phase 2) is the exception: one free account for both, root folders `local/` and `prod/` (`CLOUDINARY_ROOT`), a key pair per environment, shared credits, so keep local testing light (decision 0008). The production Atlas URI lives only in the GitHub secret `PROD_MONGODB_URI` and Vercel's env vars, never in a local file; production setup steps run from CI after each merge (`db-setup-prod`).
+- **Cloudinary:** only through `lib/cloudinary.ts` (server only). Images are `authenticated` (decision 0009): build every URL with `imageUrl`, which signs it. The user id passed in comes from the session. CI and e2e use fake keys.
 - **Free limits:** every free limit (Cloudinary, Atlas, Vercel) has a hard stop in the app before it's reached (LOCKED.md).
 - **Bugs and ideas:** tracked as GitHub Issues. Progress is tracked in `docs/PROGRESS.md`.
 
@@ -70,7 +73,7 @@ Kept current as phases add commands. Run from the repo root.
 - `pnpm test:e2e`: Playwright. Drops and sets up `photomorph_test`, builds the app and serves it on port 3100 (fine next to `pnpm dev`), then runs `e2e/*.spec.ts` in Chromium. Needs Docker MongoDB up. `--headed` shows the browser; `pnpm exec playwright test --ui` steps through. After a Playwright upgrade: `pnpm exec playwright install chromium`.
 - `pnpm dlx shadcn@<version> add <component>`: add a shadcn component, then run `pnpm lint:fix` (shadcn's own style fails `pnpm lint` until Biome reformats it).
 
-Web app settings: `.env.local`, copied from `.env.example` (`MONGODB_URI`, `BETTER_AUTH_SECRET` from `openssl rand -base64 32`, `BETTER_AUTH_URL=http://localhost:3000`); restart `pnpm dev` after changing it. `pnpm build` needs them too (the Zod check runs while Next collects page data), though it never connects.
+Web app settings: `.env.local`, copied from `.env.example` (`MONGODB_URI`, `BETTER_AUTH_SECRET` from `openssl rand -base64 32`, `BETTER_AUTH_URL=http://localhost:3000`, and the four `CLOUDINARY_*` settings with the `photomorph-local` key pair); restart `pnpm dev` after changing it. `pnpm build` needs them too (the Zod check runs while Next collects page data), though it never connects.
 
 Local MongoDB (Docker Desktop must be running; `compose.yaml`, image `mongodb/mongodb-atlas-local:8.0.34` to match Atlas M0's MongoDB 8.0):
 
@@ -81,6 +84,7 @@ Local MongoDB (Docker Desktop must be running; `compose.yaml`, image `mongodb/mo
 - `curl -s http://localhost:3000/api/auth/ok`: Better Auth answers `{"ok":true}`. A sign-up by hand: `curl -s -c /tmp/pm-cookies.txt -H 'Content-Type: application/json' -H 'Origin: http://localhost:3000' -d '{"name":"Test User","email":"test@example.com","password":"correct-horse-1"}' http://localhost:3000/api/auth/sign-up/email` (POSTs need the `Origin` header), then `curl -s -b /tmp/pm-cookies.txt http://localhost:3000/api/auth/get-session`.
 - Locked out by the auth rate limit while testing (5 tries per 10 minutes): `docker compose exec mongo mongosh "mongodb://localhost:27017/photomorph?directConnection=true" --quiet --eval 'db.rate_limits.deleteMany({})'`.
 - `pnpm db:setup`: apply the setup steps (validators, indexes) that haven't run on the database in `MONGODB_URI` yet (`.env.local`, or set it in the shell: `MONGODB_URI=… pnpm db:setup`). Safe to re-run; refuses databases other than `photomorph` and `photomorph_test`.
+- `pnpm cloudinary:check`: tests the real Cloudinary account with the keys in `.env.local` (folder mode, which URLs work, usage), then deletes its two tiny images. Run it after changing keys or account settings, not routinely: it spends shared credits.
 - `docker compose exec mongo mongosh "mongodb://localhost:27017/photomorph?directConnection=true"`: a mongosh shell (mongosh isn't installed on the Mac). Every local connection string needs `directConnection=true`.
 
 Production and CI:

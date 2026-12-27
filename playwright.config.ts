@@ -26,6 +26,11 @@ export default defineConfig({
     env: {
       MONGODB_URI: E2E_MONGODB_URI,
       BETTER_AUTH_URL: E2E_BASE_URL,
+      // Fake keys, so a test can never reach the real account or spend its credits.
+      CLOUDINARY_CLOUD_NAME: "e2e",
+      CLOUDINARY_API_KEY: "0",
+      CLOUDINARY_API_SECRET: "e2e-fake-secret",
+      CLOUDINARY_ROOT: "local",
     },
   },
 });

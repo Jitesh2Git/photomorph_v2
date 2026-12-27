@@ -46,10 +46,10 @@ A signed-in user has a private image library: upload images (drag and drop, file
 - **Folders:** new accounts use **dynamic folders**. `asset_folder` only places the asset in the Console; `public_id` is set separately.
 - **Formats:** HEIC is accepted. `allowed_formats` is an upload parameter, and Cloudinary rejects other formats.
 - **Privacy:**
-  - `type: "authenticated"` needs a signed URL for the original and every derived image. The docs suggest only _eager_ (pre-generated) derived images may be allowed, which would block the Phase 3 editor. **Step 1 tests this on the real account.**
+  - `type: "authenticated"` needs a signed URL for the original and every derived image. The docs suggest only _eager_ (pre-generated) derived images may be allowed, which would block the Phase 3 editor. **Step 1 tested it: signed on-the-fly edits work, so every image is `authenticated` (decision 0009).**
   - Signed delivery URLs (`sign_url`) don't expire. Expiring token auth is a paid feature.
   - Strict transformations block unsigned on-the-fly transformations.
-- **Package:** `cloudinary` 2.11.0 (CommonJS with TypeScript types; server only, `import { v2 as cloudinary } from "cloudinary"`).
+- **Package:** `cloudinary` 2.12.1 (CommonJS with TypeScript types; server only, `import { v2 as cloudinary } from "cloudinary"`).
 
 ## Design
 
@@ -140,7 +140,7 @@ A signed-in user has a private image library: upload images (drag and drop, file
 
 ### Hard stops
 
-- **Cloudinary:** `getUsage()` at most once every 10 minutes, cached in `app_state`. At **80 %** or more, uploads and URL import stop for everyone, and a banner shows in the layout. Step 3 confirms which fields the Free plan returns (credits, or transformations/storage/bandwidth).
+- **Cloudinary:** `getUsage()` at most once every 10 minutes, cached in `app_state`. At **80 %** or more, uploads and URL import stop for everyone, and a banner shows in the layout. The Free plan returns `credits.used_percent` (checked in step 1); the figure can lag by about a day.
 - **Atlas:** `dbStats` at most once every 10 minutes. Near 450 MB, new images stop.
 - **Admin API:** the hourly counter above.
 - **Forced in tests:** an env setting (for example `HARD_STOP_TEST_PERCENT`, allowed only outside production) makes the checks act as if over the limit, so e2e can test the banner and the refusal.
