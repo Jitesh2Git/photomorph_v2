@@ -112,16 +112,22 @@ Plan: `docs/plans/phase-2.md` (reviewed 2026-12-13; decision 0008: one Cloudinar
   - Note: `usage()` on the Free plan returns `credits: { usage, limit, used_percent }`: step 3's hard stop reads `credits.used_percent`. `last_updated` was the day before, so the figure can lag.
   - Gotcha: `usage()` also lists `cloudinary_ai: { limit: 15 }`. Find out in Phase 3 which AI edits count towards it before building on them.
   - Gotcha: strict transformations refuse unsigned originals of `upload` images too, not only edits.
-- [ ] 2. **Image models:** `images`, `albums`, setup steps `004`, `005`
+- [x] 2. **Image models:** `images`, `albums`, setup steps `004`, `005`
+  - Note: `models/image.ts` (`ImageModel`, versions embedded, version 1 is the original) and `models/album.ts` (`AlbumModel`). Shared limits in `lib/image-limits.ts`, usable in the browser too. `autoCreate` and `autoIndex` are off: `pnpm db:setup` creates collections and indexes.
+  - Note: checked on a throwaway MongoDB: model writes pass the validators, 17 bad documents sent straight to the driver are refused, and the grid and each filter use an index without sorting in memory.
+  - Note: the filter indexes also hold `createdAt` and `_id`, for sorted pages that never skip or repeat an image. Album names are unique per owner ignoring case ("Cats" = "cats"). Only `private` is allowed until Phase 5 adds a setup step for sharing.
+  - Gotcha: Mongoose drops empty objects by default, so the original's `params: {}` needs `minimize: false`. `validateSync()` is deprecated: use `await doc.validate()`.
 - [ ] 3. **Hard stops:** `app_state`, Cloudinary usage, Atlas storage, Admin API budget, banner
-- [ ] 4. **Upload signing:** `user_rate_limits`, `requestUpload`, `completeUpload`
+- [ ] 4. **Upload signing and account clean-up** (both before uploads go live in step 5)
+  - [ ] 4a. Upload signing: `user_rate_limits`, `requestUpload`, `completeUpload`
+  - [ ] 4b. Account clean-up: Cloudinary images, `images`, `albums` and rate limits deleted with the account (moved from step 11)
 - [ ] 5. **Upload UI:** `/library`, drag and drop, picker, paste, progress
 - [ ] 6. **URL import**
 - [ ] 7. **Library grid:** thumbnails, pagination, details, filters
 - [ ] 8. **Organise:** albums, tags, favourites
 - [ ] 9. **Multi-select:** delete, ZIP in the browser
 - [ ] 10. **Avatar**
-- [ ] 11. **Account clean-up:** images deleted with the account
+- 11. **Account clean-up:** moved to step 4b
 - [ ] 12. **Library e2e**
 - [ ] 13. **Phase review:** tag `v0.2.0`
 

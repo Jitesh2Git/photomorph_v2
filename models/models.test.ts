@@ -1,0 +1,71 @@
+import { Error as MongooseError, Types } from "mongoose";
+import { describe, expect, it, vi } from "vitest";
+import { MAX_IMAGE_BYTES, MAX_TAGS } from "@/lib/image-limits";
+import { AlbumModel } from "@/models/album";
+import { ImageModel } from "@/models/image";
+
+vi.mock("server-only", () => ({}));
+
+const ownerId = new Types.ObjectId();
+const image = (changes: object = {}) =>
+  new ImageModel({
+    ownerId,
+    publicId: `local/users/${ownerId}/photo`,
+    format: "jpg",
+    width: 800,
+    height: 600,
+    bytes: 1234,
+    title: "Photo",
+    ...changes,
+  });
+
+// The names of the fields that failed, or [] when the document is valid.
+const invalidFields = async (doc: { validate: () => Promise<void> }) => {
+  try {
+    await doc.validate();
+    return [];
+  } catch (error) {
+    if (error instanceof MongooseError.ValidationError) return Object.keys(error.errors);
+    throw error;
+  }
+};
+
+describe("ImageModel", () => {
+  it("starts private, with the original as version 1", async () => {
+    const doc = image();
+    expect(await invalidFields(doc)).toEqual([]);
+    expect(doc.toObject()).toMatchObject({
+      tags: [],
+      albumIds: [],
+      favourite: false,
+      visibility: "private",
+      currentVersion: 1,
+      versions: [{ n: 1, op: "original", params: {}, transformation: null, cost: 0 }],
+    });
+  });
+
+  it("refuses what the limits don't allow", async () => {
+    expect(await invalidFields(image({ format: "gif" }))).toEqual(["format"]);
+    expect(await invalidFields(image({ bytes: MAX_IMAGE_BYTES + 1 }))).toEqual(["bytes"]);
+    expect(await invalidFields(image({ width: 1.5 }))).toEqual(["width"]);
+    expect(await invalidFields(image({ visibility: "public" }))).toEqual(["visibility"]);
+    expect(await invalidFields(image({ versions: [] }))).toEqual(["versions"]);
+    expect(await invalidFields(image({ ownerId: undefined }))).toEqual(["ownerId"]);
+  });
+
+  it("cleans tags, and refuses too many or repeated ones", async () => {
+    expect([...image({ tags: [" Beach ", "SUN"] }).tags]).toEqual(["beach", "sun"]);
+    const tooMany = Array.from({ length: MAX_TAGS + 1 }, (_, i) => `tag${i}`);
+    expect(await invalidFields(image({ tags: tooMany }))).toEqual(["tags"]);
+    expect(await invalidFields(image({ tags: ["sun", "Sun"] }))).toEqual(["tags"]);
+  });
+});
+
+describe("AlbumModel", () => {
+  it("needs a name of 1 to 50 characters", async () => {
+    const album = (name: string) => new AlbumModel({ ownerId, name });
+    expect(await invalidFields(album(" Holidays "))).toEqual([]);
+    expect(await invalidFields(album("   "))).toEqual(["name"]);
+    expect(await invalidFields(album("x".repeat(51)))).toEqual(["name"]);
+  });
+});
