@@ -1,7 +1,9 @@
 import "server-only";
 import { Types, type UpdateQuery } from "mongoose";
-import { deleteAsset, imageUrl } from "@/lib/cloudinary";
+import { deleteAsset, deleteAssets, imageUrl } from "@/lib/cloudinary";
 import { getClient } from "@/lib/db";
+import { ADMIN_CALLS_FOR_UPKEEP, getHardStop, takeAdminCall } from "@/lib/hard-stops";
+import { takeFromLimit } from "@/lib/rate-limits";
 import type { LibraryQuery } from "@/lib/validation/library";
 import { AlbumModel } from "@/models/album";
 import { type ImageFields, ImageModel } from "@/models/image";
@@ -136,4 +138,66 @@ export const deleteImage = async (userId: string, id: string) => {
   }
   await ImageModel.deleteOne({ _id: id, ownerId: userId });
   return { ok: true as const };
+};
+
+// Deletes up to MAX_DELETE images. Ids that aren't this user's are left out by the query.
+// `deleted` can be above 0 when it failed: Cloudinary may delete only some of the files.
+export const deleteImages = async (userId: string, ids: string[]) => {
+  await getClient();
+  const images = await ImageModel.find(
+    { _id: { $in: ids }, ownerId: userId },
+    { publicId: 1 },
+  ).lean();
+  if (images.length === 0) return { ok: false as const, message: "Images not found.", deleted: 0 };
+  if (!(await takeAdminCall(ADMIN_CALLS_FOR_UPKEEP))) {
+    const message = "The app is busy right now. Try again in an hour.";
+    return { ok: false as const, message, deleted: 0 };
+  }
+
+  // The files go first, as in deleteImage.
+  const gone = await deleteAssets(images.map((image) => image.publicId)).catch(() => []);
+  await ImageModel.deleteMany({ ownerId: userId, publicId: { $in: gone } });
+  if (gone.length < images.length) {
+    const message =
+      gone.length === 0
+        ? "The images couldn't be deleted. Try again."
+        : "Some images couldn't be deleted. Try again.";
+    return { ok: false as const, message, deleted: gone.length };
+  }
+  return { ok: true as const, deleted: gone.length };
+};
+
+// The signed addresses of up to MAX_ZIP originals. Downloads use up the same Cloudinary
+// quota as uploads, so they have a hard stop and daily limits too.
+export const getOriginals = async (userId: string, ids: string[]) => {
+  const refuse = (message: string) => ({ ok: false as const, message });
+  await getClient();
+  const stop = await getHardStop();
+  // A full database is no reason to stop a download.
+  if (stop === "cloudinary") {
+    return refuse("Downloads are paused: the app has used most of its free image quota.");
+  }
+  if (stop === "unknown")
+    return refuse("Downloads are unavailable right now. Try again in a minute.");
+
+  const images = await ImageModel.find({ _id: { $in: ids }, ownerId: userId }).lean();
+  if (images.length === 0) return refuse("Images not found.");
+
+  const bytes = images.reduce((sum, image) => sum + image.bytes, 0);
+  const megabytes = Math.ceil(bytes / (1024 * 1024));
+  if (!(await takeFromLimit(userId, "zip-mb-day", megabytes))) {
+    return refuse("That's more than you can still download today. Try again tomorrow.");
+  }
+  if (!(await takeFromLimit("app", "zip-mb-day-everyone", megabytes))) {
+    return refuse("The app has reached today's download limit. Try again tomorrow.");
+  }
+  return {
+    ok: true as const,
+    files: images.map(({ title, format, publicId, createdAt }) => ({
+      title,
+      format,
+      url: imageUrl(publicId),
+      createdAt: createdAt.toISOString(),
+    })),
+  };
 };

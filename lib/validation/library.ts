@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MAX_TAG_LENGTH, MAX_TITLE_LENGTH } from "@/lib/image-limits";
+import { MAX_DELETE, MAX_TAG_LENGTH, MAX_TITLE_LENGTH, MAX_ZIP } from "@/lib/image-limits";
 
 export const objectIdSchema = z.string().regex(/^[a-f0-9]{24}$/);
 
@@ -42,3 +42,6 @@ export const renameImageSchema = z.object({
 });
 
 export type RenameImageValues = z.infer<typeof renameImageSchema>;
+
+export const deleteImagesSchema = z.array(objectIdSchema).min(1).max(MAX_DELETE);
+export const zipImagesSchema = z.array(objectIdSchema).min(1).max(MAX_ZIP);

@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 type Props = {
   label: string;
   size?: "default" | "sm";
+  disabled?: boolean;
   heading: string;
   description: string;
   failure: string;
@@ -24,7 +25,15 @@ type Props = {
 
 // A delete button that asks first. When it works, the page refreshes without the deleted
 // thing, which takes this button (and its question) with it.
-const ConfirmDelete = ({ label, size, heading, description, failure, onDelete }: Props) => {
+const ConfirmDelete = ({
+  label,
+  size,
+  disabled,
+  heading,
+  description,
+  failure,
+  onDelete,
+}: Props) => {
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, startDelete] = useTransition();
@@ -43,7 +52,12 @@ const ConfirmDelete = ({ label, size, heading, description, failure, onDelete }:
   return (
     <AlertDialog open={open} onOpenChange={(next) => !busy && setOpen(next)}>
       <AlertDialogTrigger asChild>
-        <Button variant="destructive" size={size} className="justify-self-start">
+        <Button
+          variant="destructive"
+          size={size}
+          disabled={disabled}
+          className="justify-self-start"
+        >
           {label}
         </Button>
       </AlertDialogTrigger>

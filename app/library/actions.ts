@@ -1,13 +1,15 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { deleteImage, renameImage } from "@/lib/images";
+import { deleteImage, deleteImages, getOriginals, renameImage } from "@/lib/images";
 import { getUserId } from "@/lib/session";
 import { finishUpload, importFromUrl, startUpload } from "@/lib/uploads";
 import {
+  deleteImagesSchema,
   objectIdSchema,
   type RenameImageValues,
   renameImageSchema,
+  zipImagesSchema,
 } from "@/lib/validation/library";
 import {
   completeUploadSchema,
@@ -80,4 +82,25 @@ export const deleteImageAction = async (input: { id: string }) => {
   const result = await deleteImage(userId, id.data);
   if (result.ok) refresh();
   return result;
+};
+
+export const deleteImagesAction = async (input: string[]) => {
+  const userId = await getUserId();
+  if (!userId) return SIGNED_OUT;
+
+  const ids = deleteImagesSchema.safeParse(input);
+  if (!ids.success) return { ok: false as const, message: "Images not found." };
+  const result = await deleteImages(userId, ids.data);
+  if (result.deleted > 0) refresh(); // Even if only some went.
+  return result;
+};
+
+// What the browser needs to build a ZIP of these images' originals.
+export const getOriginalsAction = async (input: string[]) => {
+  const userId = await getUserId();
+  if (!userId) return SIGNED_OUT;
+
+  const ids = zipImagesSchema.safeParse(input);
+  if (!ids.success) return { ok: false as const, message: "Images not found." };
+  return getOriginals(userId, ids.data);
 };
