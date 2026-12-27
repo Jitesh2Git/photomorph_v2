@@ -1,0 +1,141 @@
+import { createServer, type IncomingMessage } from "node:http";
+import type { Page } from "@playwright/test";
+import { v2 as cloudinary } from "cloudinary";
+import { STUB_KEYS, STUB_PORT } from "./test-env";
+
+// A stand-in for Cloudinary: just the calls the app makes, on made-up files kept in memory.
+// Like the real one, it checks the signature of every upload and the keys of every call.
+type Asset = { public_id: string; asset_folder: string; format: string; bytes: number };
+
+const PIXEL = Buffer.from("R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==", "base64");
+const API = `/v1_1/${STUB_KEYS.cloudName}`;
+
+const formatOf = (content: Buffer) => {
+  if (content.subarray(0, 3).toString() === "GIF") return "gif";
+  return content.subarray(1, 4).toString() === "PNG" ? "png" : "jpg";
+};
+
+const readBody = async (request: IncomingMessage) => {
+  const parts: Buffer[] = [];
+  for await (const part of request) parts.push(part);
+  return Buffer.concat(parts);
+};
+
+const parseForm = (body: Buffer, contentType: string) =>
+  new Response(new Uint8Array(body), { headers: { "content-type": contentType } }).formData();
+
+export class CloudinaryStub {
+  readonly assets = new Map<string, Asset>();
+  private readonly server = createServer(async (request, response) => {
+    const { status, json } = await this.answer(request).catch((error) => ({
+      status: 500,
+      json: { error: { message: String(error) } },
+    }));
+    response.writeHead(status, { "content-type": "application/json" });
+    response.end(JSON.stringify(json));
+  });
+
+  start = () =>
+    new Promise<void>((resolve, reject) => {
+      this.server.once("error", reject).listen(STUB_PORT, "127.0.0.1", resolve);
+    });
+
+  stop = () =>
+    new Promise<void>((resolve) => {
+      this.server.close(() => resolve());
+      this.server.closeAllConnections();
+    });
+
+  // What the browser sends to Cloudinary itself: uploads, and requests for images.
+  connect = async (page: Page) => {
+    await page.route("https://api.cloudinary.com/**", async (route) => {
+      const request = route.request();
+      const body = request.postDataBuffer() ?? Buffer.alloc(0);
+      const form = await parseForm(body, request.headers()["content-type"] ?? "");
+      await route.fulfill(this.upload(form, await this.contentOf(form)));
+    });
+    await page.route("https://res.cloudinary.com/**", (route) => {
+      const url = decodeURIComponent(route.request().url());
+      const exists = [...this.assets.keys()].some((id) => url.includes(id));
+      return exists && url.includes("/authenticated/s--")
+        ? route.fulfill({ contentType: "image/gif", body: PIXEL })
+        : route.fulfill({ status: 404 });
+    });
+  };
+
+  private contentOf = async (form: FormData) => {
+    const file = form.get("file");
+    return file instanceof File ? Buffer.from(await file.arrayBuffer()) : Buffer.alloc(0);
+  };
+
+  private upload = (form: FormData, content: Buffer) => {
+    const {
+      file: _,
+      signature,
+      api_key,
+      ...signed
+    } = Object.fromEntries(form) as Record<string, string>;
+    const expected = cloudinary.utils.api_sign_request(signed, STUB_KEYS.apiSecret);
+    if (api_key !== STUB_KEYS.apiKey || signature !== expected) {
+      return { status: 401, json: { error: { message: "Invalid Signature" } } };
+    }
+    const asset = {
+      public_id: signed.public_id ?? "",
+      asset_folder: signed.asset_folder ?? "",
+      // Reported, not refused (the real one would refuse it), to test the app's own check.
+      format: formatOf(content),
+      bytes: content.length || 1,
+      width: 80,
+      height: 60,
+    };
+    this.assets.set(asset.public_id, asset);
+    return { status: 200, json: asset };
+  };
+
+  private delete = (ids: string[]) =>
+    Object.fromEntries(
+      ids.map((id) => [id, this.assets.delete(id) ? "deleted" : "not_found"] as const),
+    );
+
+  private answer = async (request: IncomingMessage): Promise<{ status: number; json: unknown }> => {
+    const url = new URL(request.url ?? "", "http://stub");
+    const path = decodeURIComponent(url.pathname);
+    const body = await readBody(request);
+    const notFound = { status: 404, json: { error: { message: "Not found" } } };
+
+    // The server's own uploads: `file` is the address to import.
+    if (path === `${API}/image/upload`) {
+      const form = await parseForm(body, request.headers["content-type"] ?? "");
+      if (String(form.get("file")).includes("missing")) return notFound;
+      return this.upload(form, Buffer.alloc(0));
+    }
+    if (path === `${API}/image/destroy`) {
+      const text = body.toString();
+      const form = request.headers["content-type"]?.startsWith("multipart")
+        ? await parseForm(body, request.headers["content-type"])
+        : new URLSearchParams(text);
+      const id = String(form.get("public_id"));
+      return { status: 200, json: { result: this.assets.delete(id) ? "ok" : "not found" } };
+    }
+
+    // The Admin API.
+    const keys = Buffer.from(`${STUB_KEYS.apiKey}:${STUB_KEYS.apiSecret}`).toString("base64");
+    if (request.headers.authorization !== `Basic ${keys}`) return { status: 401, json: {} };
+    if (path === `${API}/usage`) return { status: 200, json: { credits: { used_percent: 1 } } };
+
+    const resources = `${API}/resources/image/authenticated`;
+    if (request.method === "GET" && path.startsWith(`${resources}/`)) {
+      const asset = this.assets.get(path.slice(resources.length + 1));
+      return asset ? { status: 200, json: asset } : notFound;
+    }
+    if (request.method === "DELETE" && path === resources) {
+      const query = new URLSearchParams(`${url.searchParams}&${body}`);
+      const prefix = query.get("prefix");
+      const ids = prefix
+        ? [...this.assets.keys()].filter((id) => id.startsWith(prefix))
+        : [...query].filter(([name]) => name.startsWith("public_ids")).map(([, id]) => id);
+      return { status: 200, json: { deleted: this.delete(ids) } };
+    }
+    return notFound;
+  };
+}

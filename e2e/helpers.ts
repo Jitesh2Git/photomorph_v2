@@ -2,10 +2,10 @@ import { expect, type Page } from "@playwright/test";
 import { type Db, MongoClient, ObjectId } from "mongodb";
 import { E2E_MONGODB_URI } from "./test-env";
 
-const withDb = async (work: (db: Db) => Promise<void>) => {
+export const withDb = async <Result>(work: (db: Db) => Promise<Result>) => {
   const client = new MongoClient(E2E_MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
   try {
-    await work(client.db());
+    return await work(client.db());
   } finally {
     await client.close();
   }

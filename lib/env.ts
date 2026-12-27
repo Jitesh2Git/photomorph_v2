@@ -18,6 +18,10 @@ const schema = z
     CLOUDINARY_API_SECRET: z.string().min(1, "is empty"),
     // The root folder this server uses in the shared account.
     CLOUDINARY_ROOT: z.enum(["local", "prod"]),
+    // Cloudinary's library reads these two on its own and can send every call, with the
+    // account's keys, to another address. Only for the e2e tests' stand-in and fake keys.
+    CLOUDINARY_URL: z.string().optional(),
+    CLOUDINARY_API_PROXY: z.string().optional(),
     // Set by Vercel itself; missing everywhere else.
     VERCEL_ENV: z.enum(["production", "preview", "development"]).optional(),
   })
@@ -25,6 +29,12 @@ const schema = z
   .refine((e) => (e.CLOUDINARY_ROOT === "prod") === (e.VERCEL_ENV === "production"), {
     path: ["CLOUDINARY_ROOT"],
     message: 'must be "prod" on Vercel production and "local" everywhere else',
-  });
+  })
+  .refine(
+    (e) =>
+      (!e.CLOUDINARY_URL && !e.CLOUDINARY_API_PROXY) ||
+      (e.CLOUDINARY_CLOUD_NAME === "e2e" && !e.VERCEL_ENV),
+    { path: ["CLOUDINARY_URL"], message: "is only for the e2e tests: remove it" },
+  );
 
 export const env = schema.parse(process.env);
