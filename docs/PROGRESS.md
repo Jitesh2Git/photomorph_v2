@@ -248,7 +248,10 @@ Plan: `docs/plans/phase-3.md` (reviewed 2026-12-27).
   - Note: exports can make a version smaller, not larger (that's what Resize is for). PNG has no quality setting: with one, Cloudinary would reduce its colours.
   - Note: exported files stay on Cloudinary with the image and use storage until the image is deleted.
   - Note: usage went up by exactly 100 for two real "remove" edits, as documented.
-- [ ] 9. **Editor e2e**
+- [x] 9. **Editor e2e**
+  - Note: most journeys came with their own step. Added: the whole way through (edit, go back, edit on, export, delete), exporting another user's image, and an image deleted while an AI edit runs.
+  - Note: the long journey checks that the picture on the page is the version's own file. Tried with that broken on purpose, as on the old dev server in step 7: the test fails.
+  - Note: `openEditor`, `imageOf` and `swapForAnothers` (sends another user's image id) are shared in `e2e/helpers.ts`.
 - [ ] 10. **Phase review:** tag `v0.3.0`
   - Before the `v0.3.0` tag: try fill, recolor, object replace and background replace on a real photo (450 transformations, so over two days or with the local count cleared), and see whether background replace uses the add-on.
 

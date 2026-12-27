@@ -1,8 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
-import { ObjectId } from "mongodb";
 import { setCloudinaryUsage } from "./app-state";
 import { CloudinaryStub } from "./cloudinary-stub";
-import { seedImages, signUp, withDb } from "./helpers";
+import { imageOf, openEditor, swapForAnothers, withDb } from "./helpers";
 
 // Exports, from the panel to the downloaded file, against a stand-in for Cloudinary.
 const stub = new CloudinaryStub();
@@ -19,22 +18,11 @@ test.beforeEach(async () => {
   await withDb((db) => db.collection("user_rate_limits").deleteMany({}));
 });
 
-// A new user with one image of 800 × 600, in the editor, with the export panel open.
+// The editor, with the export panel open.
 const openExport = async (page: Page, name: string) => {
-  await stub.connect(page);
-  const email = await signUp(page, name);
-  await seedImages(email, 1);
-  const image = await withDb(async (db) => {
-    const user = await db.collection("users").findOne({ email });
-    return db.collection("images").findOne({ ownerId: user?._id });
-  });
-  if (!image) throw new Error("No image");
-  const publicId = image.publicId as string;
-  stub.assets.set(publicId, { public_id: publicId, asset_folder: "", format: "jpg", bytes: 1 });
-  const id = image._id.toString();
-  await page.goto(`/library/${id}`, { waitUntil: "networkidle" });
+  const image = await openEditor(page, stub, name);
   await page.getByRole("button", { name: "Export" }).click();
-  return { id, userId: String(image.ownerId), panel: page.getByRole("form", { name: "Export" }) };
+  return { ...image, panel: page.getByRole("form", { name: "Export" }) };
 };
 
 test("a version downloads in the chosen format, quality and size", async ({ page }) => {
@@ -77,7 +65,7 @@ test("a version downloads in the chosen format, quality and size", async ({ page
     "a_90/f_jpg,q_90",
   ]);
   // Exporting saves no version. Each file counts as 2 MB, and as an edit.
-  const image = await withDb((db) => db.collection("images").findOne({ _id: new ObjectId(id) }));
+  const image = await imageOf(id);
   expect(image?.versions).toHaveLength(2);
   const count = (limit: string) =>
     withDb(async (db) => {
@@ -89,7 +77,7 @@ test("a version downloads in the chosen format, quality and size", async ({ page
 });
 
 test("an export that isn't allowed or fails says why", async ({ page }) => {
-  const { panel } = await openExport(page, "Refused Export");
+  const { id, userId, panel } = await openExport(page, "Refused Export");
   const button = panel.getByRole("button", { name: "Download" });
 
   stub.failPreviews = true;
@@ -102,6 +90,14 @@ test("an export that isn't allowed or fails says why", async ({ page }) => {
   await setCloudinaryUsage(90);
   await button.click();
   await expect(panel.getByText(/^Downloads are paused/)).toBeVisible();
+
+  // Another user's image: nothing is made.
+  await setCloudinaryUsage(0);
+  stub.previews.length = 0;
+  await swapForAnothers(page, id, userId);
+  await button.click();
+  await expect(panel.getByText("Image not found.")).toBeVisible();
+  expect(stub.previews).toEqual([]);
 });
 
 test("a cut-out is a PNG unless another format is chosen", async ({ page }) => {
