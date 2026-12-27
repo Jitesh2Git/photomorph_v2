@@ -342,7 +342,7 @@ flowchart LR
     c2["Atlas storage<br/>dbStats, cached"]
     c3["Per user<br/>credits, rate limits in MongoDB"]
     c4["Cloudinary Admin API<br/>calls this hour, counted in app_state"]
-    c5["Everyone together, per day<br/>300 uploads, 2,000 MB of ZIP downloads"]
+    c5["Everyone together, per day<br/>150 uploads, 1,000 MB of downloads, 200 basic edits"]
   end
   c1 -- "80% or more" --> stop1["Stop uploads, URL import, ZIP downloads, AI<br/>banner for everyone"]
   c2 -- "450 MB of 512 MB" --> stop2["Stop new images"]

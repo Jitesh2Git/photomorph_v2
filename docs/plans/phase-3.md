@@ -90,18 +90,18 @@ One server table lists every edit: its Zod schema, how to build its transformati
 - **Numbers** are whole and in range: a crop must lie inside the version, a resize stays under 25 MP.
 - **Every URL is signed** through `imageUrl()`, which adds the display size and format after the version's own transformation.
 
-| Edit                                | Input                                              |
-| ----------------------------------- | -------------------------------------------------- |
-| Crop                                | A box, free or 1:1, 4:3, 3:2, 16:9, 9:16           |
-| Rotate, flip                        | 90°, 180°, 270°; horizontal, vertical              |
-| Resize                              | Width or height, same proportions                  |
-| Filters                             | Brightness, contrast, saturation, greyscale, sepia |
-| Restore, upscale, background remove | None                                               |
-| Fill                                | New aspect ratio, optional prompt                  |
-| Remove                              | What to remove, all matches or one                 |
-| Recolor                             | What, and which colour                             |
-| Object replace                      | What, and with what                                |
-| Background replace                  | Optional prompt                                    |
+| Edit                                | Input                                                           |
+| ----------------------------------- | --------------------------------------------------------------- |
+| Crop                                | A box, free or 1:1, 4:3, 3:2, 16:9, 9:16                        |
+| Rotate, flip                        | 90°, 180°, 270°; horizontal, vertical                           |
+| Resize                              | Width or height, same proportions                               |
+| Filters                             | Brightness, contrast, saturation; greyscale and sepia on or off |
+| Restore, upscale, background remove | None                                                            |
+| Fill                                | New aspect ratio, optional prompt                               |
+| Remove                              | What to remove, all matches or one                              |
+| Recolor                             | What, and which colour                                          |
+| Object replace                      | What, and with what                                             |
+| Background replace                  | Optional prompt                                                 |
 
 ### Saving a basic edit
 
@@ -174,9 +174,9 @@ Each merge deploys, so the limits land in the same step as the edits they protec
 | 0   | `docs/phase-3-plan`    | This plan, PROGRESS (Claude)                                                                                                                                                                            | User reviews and answers the open questions                            |
 | 1   | `chore/ai-check`       | `pnpm cloudinary:check --ai`: all eight edits once, a large photo, a rotated phone photo, a transparent image, a missing object, special characters; `cloudinary_ai` a day later; decision 0010, LOCKED | The output answers "Found out in step 1"; about 1 credit               |
 | 2   | `feat/image-versions`  | Setup step `008-image-versions`, model fields, going back, the current version in the grid, deletes remove every file                                                                                   | Validator refuses bad versions; old images still work; no files left   |
-| 3   | `feat/transforms`      | `lib/transforms/`: the table, schemas, builders; `applyEdit` for basic edits; new and changed limits; stub `explicit`                                                                                   | Vitest; a crop saved on the real account                               |
+| 3   | `feat/transforms`      | `lib/transforms/`: the table, schemas, builders; `applyEdit` for basic edits; new and changed limits                                                                                                    | Vitest; a crop saved on the real account                               |
 | 4   | `feat/editor-page`     | `/library/[id]`, before/after slider, timeline, going back                                                                                                                                              | In the browser, light, dark and phone width                            |
-| 5   | `feat/basic-edits`     | Crop, rotate, flip, resize and filter panels                                                                                                                                                            | Each edit in the browser, locally and in production                    |
+| 5   | `feat/basic-edits`     | Crop, rotate, flip, resize and filter panels, their server action, stub `explicit`                                                                                                                      | Each edit in the browser, locally and in production                    |
 | 6   | `feat/ai-edits`        | `applyAiEdit`, AI limits, stub uploads with a transformation; restore, upscale, background remove                                                                                                       | Each edit once on a real photo; a forced limit refuses                 |
 | 7   | `feat/ai-prompt-edits` | Fill, remove, recolor, object replace, background replace                                                                                                                                               | Each edit once on a real photo; a missing object gives a clear message |
 | 8   | `feat/export`          | Export format, quality and size                                                                                                                                                                         | The three formats open; the size counts against the download limit     |

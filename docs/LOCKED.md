@@ -44,7 +44,7 @@ Transformation costs on Cloudinary (in transformations, 1,000 = 1 credit): gener
 - **AI edits:** 300 transformations a day per user, 1,000 for everyone (their Cloudinary cost, above). Background removal also stops before the add-on's 15 a month.
 - **Basic edits and exports:** 100 a day per user, 200 for everyone.
 - **Versions:** 50 per image.
-- These daily limits are from decision 0010; the code follows in Phase 3 steps 3 and 6.
+- These daily limits are from decision 0010; the ones for AI edits and exports get their code in Phase 3 steps 6 and 8.
 - **Library:** delete up to 100 images at once; 50 albums per user; 20 tags per image.
 - **Batch:** one transform or recipe on up to **10 images**.
 - **Visibility:** every image is private by default.

@@ -89,6 +89,33 @@ export const imageUrl = (publicId: string, transformation?: TransformationOption
     transformation,
   });
 
+// A large view of an image with these edits on it (or null for none). WebP, which also
+// makes HEIC something every browser shows. With q_auto, Cloudinary may send a JPEG.
+const previewOf = (edits: string | null) => ({
+  raw_transformation: [edits, "c_limit,h_1200,w_1200", "f_webp,q_80"].filter(Boolean).join("/"),
+});
+
+// The address ends in ".webp" like the file makePreview makes: with another ending,
+// Cloudinary would make (and count) it a second time.
+export const previewUrl = (publicId: string, edits: string | null) =>
+  cloudinary.url(publicId, {
+    type: DELIVERY_TYPE,
+    sign_url: true,
+    urlAnalytics: false,
+    format: "webp",
+    transformation: previewOf(edits),
+  });
+
+// Makes the preview now. Returns false if Cloudinary can't make these edits. Upload API: no
+// hourly limit.
+export const makePreview = async (publicId: string, edits: string) => {
+  const { eager } = await cloudinary.uploader
+    .explicit(publicId, { type: DELIVERY_TYPE, eager: [previewOf(edits)], timeout: 30_000 })
+    // Not the original error: Cloudinary's can hold the API secret.
+    .catch(() => ({ eager: [] }));
+  return eager?.length === 1 && eager[0].status !== "failed";
+};
+
 // Admin API: 500 calls an hour on the Free plan.
 export const getAsset = (publicId: string) =>
   cloudinary.api.resource(publicId, { type: DELIVERY_TYPE });

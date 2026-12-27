@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   deleteUserAssets,
   imageUrl,
+  makePreview,
   newPublicId,
+  previewUrl,
   signUpload,
   uploadFromUrl,
   userFolder,
@@ -88,6 +90,31 @@ describe("imageUrl", () => {
       { width: 400, crop: "fill" },
     ]);
     expect(url).toContain("/c_crop,h_300,w_400/a_90/c_fill,w_400/");
+  });
+});
+
+describe("makePreview", () => {
+  const id = `local/users/${userId}/photo`;
+  const made = (...eager: object[]) =>
+    vi.spyOn(cloudinary.uploader, "explicit").mockResolvedValue({ eager } as never);
+
+  it("makes exactly the file previewUrl shows", async () => {
+    const spy = made({ width: 1 });
+    expect(await makePreview(id, "a_90")).toBe(true);
+    const edits = "a_90/c_limit,h_1200,w_1200/f_webp,q_80";
+    const asked = { type: "authenticated", eager: [{ raw_transformation: edits }] };
+    expect(spy).toHaveBeenCalledWith(id, expect.objectContaining(asked));
+    expect(previewUrl(id, "a_90")).toMatch(new RegExp(`/s--[\\w-]+--/${edits}/v1/${id}\\.webp$`));
+    expect(previewUrl(id, null)).toContain("--/c_limit,h_1200,w_1200/f_webp,q_80/");
+  });
+
+  it("says no when Cloudinary refuses the edits or can't be reached", async () => {
+    made({ status: "failed", reason: "Invalid width" });
+    expect(await makePreview(id, "c_crop,w_abc")).toBe(false);
+    made();
+    expect(await makePreview(id, "a_90")).toBe(false);
+    vi.spyOn(cloudinary.uploader, "explicit").mockRejectedValue({ message: "test-secret" });
+    expect(await makePreview(id, "a_90")).toBe(false);
   });
 });
 
