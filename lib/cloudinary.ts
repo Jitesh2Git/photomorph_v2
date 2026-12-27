@@ -32,6 +32,8 @@ export const signUpload = (userId: string, publicId: string) => {
   const params = {
     allowed_formats: ALLOWED_FORMATS.join(","),
     asset_folder: folder,
+    // One file per signature: it can't replace an image that was already checked.
+    overwrite: false,
     public_id: publicId,
     timestamp: Math.floor(Date.now() / 1000),
     type: DELIVERY_TYPE,

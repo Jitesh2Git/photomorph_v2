@@ -125,7 +125,11 @@ Plan: `docs/plans/phase-2.md` (reviewed 2026-12-13; decision 0008: one Cloudinar
   - Gotcha: Cloudinary's usage figure can be a day old, so the 20% margin has to cover a day of use. Phase 3 should count its own AI edits as well.
   - Gotcha: Cloudinary errors are plain objects that can include the API secret: log only the message.
 - [ ] 4. **Upload signing and account clean-up** (both before uploads go live in step 5)
-  - [ ] 4a. Upload signing: `user_rate_limits`, `requestUpload`, `completeUpload`
+  - [x] 4a. Upload signing: `user_rate_limits`, `requestUpload`, `completeUpload`
+  - Note: server actions `requestUpload({ fileName, size, type })` and `completeUpload({ publicId, fileName })` in `app/library/actions.ts` check the session (`getUserId()`, `lib/session.ts`) and the input; the work is in `lib/uploads.ts`. Nothing calls them until 4b is live and step 5 adds the page.
+  - Note: `takeFromLimit(who, action)` (`lib/rate-limits.ts`, setup step `007`): 30 uploads per 10 minutes and 100 a day per user, 300 a day for everyone. The daily limits were added to the plan because Cloudinary's usage figure can be a day old: 300 files of 10 MB are at most 3 credits, inside the 20% margin.
+  - Note: tested on the real account with tiny images: PNG and HEIC work; a GIF is refused by Cloudinary, and deleted by `completeUpload` if it gets in another way; changing any signed field gives "Invalid Signature"; `overwrite: false` (signed) means a signature can't replace an image that was already checked; finishing twice at once saves one image.
+  - Note: left for later: a file uploaded but never completed (tab closed) stays on Cloudinary, unseen, until the account is deleted.
   - [ ] 4b. Account clean-up: Cloudinary images, `images`, `albums` and rate limits deleted with the account (moved from step 11)
 - [ ] 5. **Upload UI:** `/library`, drag and drop, picker, paste, progress
 - [ ] 6. **URL import**
