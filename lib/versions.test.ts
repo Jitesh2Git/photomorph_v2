@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { currentVersionOf, filesOf, findVersion } from "@/lib/versions";
+import { currentVersionOf, filesOf, findVersion, isTransparent } from "@/lib/versions";
 import { ImageModel } from "@/models/image";
 
 vi.mock("server-only", () => ({}));
@@ -72,5 +72,26 @@ describe("filesOf", () => {
   it("lists every file once, whichever version is current", () => {
     expect(filesOf(image(1))).toEqual([original, result]);
     expect(filesOf({ publicId: original, versions: [] })).toEqual([original]);
+  });
+});
+
+describe("isTransparent", () => {
+  it("follows the versions back to where the background was removed", () => {
+    const file = (n: number, op: string, parent: number, format: "jpg" | "webp") => ({
+      ...{ n, op, parent, format, publicId: `${folder}/edit-${n}`, transformation: null },
+    });
+    const versions = [
+      { n: 1, op: "original" },
+      file(2, "background-remove", 1, "webp"),
+      { n: 3, op: "rotate", parent: 2, publicId: `${folder}/edit-2`, transformation: "a_90" },
+      file(4, "upscale", 3, "webp"),
+      file(5, "background-replace", 4, "jpg"),
+      { n: 6, op: "crop", parent: 1, transformation: "c_crop" },
+      file(7, "upscale", 1, "webp"),
+    ];
+    const edited = { ...image(1), versions } as unknown as ReturnType<typeof image>;
+    const see = versions.map(({ n }) => isTransparent(edited, n));
+    expect(see).toEqual([false, true, true, true, false, false, false]);
+    expect(isTransparent(edited, 99)).toBe(false);
   });
 });

@@ -30,6 +30,17 @@ export const findVersion = (image: Versioned, n: number) => {
   };
 };
 
+// Whether version `n` has see-through parts because its background was removed. An uploaded
+// PNG can have them too; only Cloudinary knows that.
+export const isTransparent = (image: Versioned, n: number): boolean => {
+  const version = image.versions.find((one) => one.n === n);
+  if (!version || version.op === "original") return false;
+  if (version.op === "background-remove") return true;
+  // A JPG can't be see-through. Any other edit keeps what it started from.
+  if (version.format === "jpg" || !version.parent || version.parent >= n) return false;
+  return isTransparent(image, version.parent);
+};
+
 // Falls back to the original, so one odd record can't break the whole library.
 export const currentVersionOf = (image: Versioned) => {
   const { publicId, width, height, format, bytes } = image;

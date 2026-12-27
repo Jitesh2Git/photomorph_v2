@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { aiEditSchema } from "@/lib/transforms/ai";
 import { basicEditSchema } from "@/lib/transforms/basic";
 import { objectIdSchema } from "@/lib/validation/library";
 
@@ -13,4 +14,7 @@ export const saveBasicEditSchema = z.object({
   edit: basicEditSchema,
 });
 
+export const runAiEditSchema = saveBasicEditSchema.extend({ edit: aiEditSchema });
+
+export type RunAiEditValues = z.infer<typeof runAiEditSchema>;
 export type SaveBasicEditValues = z.infer<typeof saveBasicEditSchema>;

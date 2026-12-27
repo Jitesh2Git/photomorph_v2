@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   deleteUserAssets,
   imageUrl,
+  makeAiFile,
   makePreview,
   newPublicId,
   previewUrl,
@@ -146,5 +147,36 @@ describe("isImageId and isAvatarId", () => {
     // An AI result can't be finished as an upload: two images would share its file.
     const uuid = image.split("/").pop();
     expect(isImageId(mine, `local/users/${mine}/edit-${uuid}`)).toBe(false);
+  });
+});
+
+describe("makeAiFile", () => {
+  const publicId = `local/users/${userId}/edit-1`;
+  const jpg = { publicId: "folder/photo", format: "jpg", edits: null, isOriginal: true };
+  const wanted = { publicId, format: "webp" as const, transformation: "e_upscale", timeout: 1 };
+  const run = async (source: Parameters<typeof makeAiFile>[1]) => {
+    const spy = vi
+      .spyOn(cloudinary.uploader, "upload")
+      .mockResolvedValue({} as Awaited<ReturnType<typeof cloudinary.uploader.upload>>);
+    await makeAiFile(userId, source, wanted);
+    const [url, options] = spy.mock.calls.at(-1) ?? [];
+    return { steps: String(url).match(/s--[^/]+--\/(.*?)\/?v1\//)?.[1], options };
+  };
+
+  it("allows only the format it asks for, or Cloudinary would keep the source's", async () => {
+    const { options } = await run(jpg);
+    expect(options).toMatchObject({
+      ...{ public_id: publicId, type: "authenticated", overwrite: false },
+      ...{ format: "webp", allowed_formats: ["webp"] },
+      transformation: { raw_transformation: "e_upscale" },
+    });
+  });
+
+  it("starts from the version's signed address, with its basic edits", async () => {
+    expect((await run(jpg)).steps).toBe("q_90");
+    expect((await run({ ...jpg, edits: "a_90" })).steps).toBe("a_90/q_90");
+    expect((await run({ ...jpg, format: "heic" })).steps).toBe("f_jpg,q_90");
+    expect((await run({ ...jpg, format: "png", edits: "a_90" })).steps).toBe("a_90");
+    expect((await run({ ...jpg, isOriginal: false })).steps).toBe("");
   });
 });

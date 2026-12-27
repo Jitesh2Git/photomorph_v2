@@ -20,6 +20,11 @@ const LIMITS = {
   // Basic edits, and later exports.
   "edit-day": { max: 100, windowMs: DAY_MS },
   "edit-day-everyone": { max: 200, windowMs: DAY_MS },
+  // AI edits, counted in what they cost at Cloudinary (transformations), not uses.
+  "ai-day": { max: 300, windowMs: DAY_MS },
+  "ai-day-everyone": { max: 1000, windowMs: DAY_MS },
+  // Shares 15 a month with production and local (MAX_BACKGROUND_REMOVALS in lib/ai-edits.ts).
+  "background-remove-day-everyone": { max: 3, windowMs: DAY_MS },
 } as const;
 
 type RateLimit = { _id: string; count: number; expiresAt: Date };

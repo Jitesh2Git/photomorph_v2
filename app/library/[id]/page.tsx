@@ -10,6 +10,9 @@ import { objectIdSchema } from "@/lib/validation/library";
 
 export const metadata: Metadata = { title: "Editor" };
 
+// Also for the actions used here: an AI edit may take up to 100 seconds (lib/ai-edits.ts).
+export const maxDuration = 120;
+
 type Params = PageProps<"/library/[id]">["params"];
 
 // Checks the session itself: proxy.ts redirects early, but it's never the guard.
