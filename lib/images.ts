@@ -5,8 +5,9 @@ import { getClient } from "@/lib/db";
 import { ADMIN_CALLS_FOR_UPKEEP, getHardStop, takeAdminCall } from "@/lib/hard-stops";
 import { MAX_DELETE } from "@/lib/image-limits";
 import { takeFromLimit } from "@/lib/rate-limits";
+import { describeEdit } from "@/lib/transforms/describe";
 import type { LibraryQuery } from "@/lib/validation/library";
-import { currentVersionOf, filesOf } from "@/lib/versions";
+import { currentVersionOf, filesOf, findVersion } from "@/lib/versions";
 import { AlbumModel } from "@/models/album";
 import { type ImageFields, ImageModel } from "@/models/image";
 
@@ -91,6 +92,36 @@ export const getLibraryPage = async (userId: string, query: LibraryQuery) => {
 };
 
 export type LibraryImage = Awaited<ReturnType<typeof getLibraryPage>>["images"][number];
+
+// One image with all its versions, the oldest first, for the editor. Null when there's no
+// such image, or it's someone else's.
+export const getEditorImage = async (userId: string, id: string) => {
+  await getClient();
+  const image = await ImageModel.findOne({ _id: id, ownerId: userId }).lean();
+  if (!image) return null;
+  return {
+    id: image._id.toString(),
+    title: image.title,
+    currentVersion: image.currentVersion,
+    versions: image.versions.flatMap(({ n, op, params, parent, createdAt }) => {
+      const version = findVersion(image, n);
+      if (!version) return [];
+      return {
+        n,
+        parent: parent ?? null,
+        label: describeEdit(op, params),
+        createdAt: createdAt.toISOString(),
+        width: version.width,
+        height: version.height,
+        previewUrl: previewUrl(version.publicId, version.transformation),
+      };
+    }),
+  };
+};
+
+export type EditorVersion = NonNullable<
+  Awaited<ReturnType<typeof getEditorImage>>
+>["versions"][number];
 
 // Every tag the user has used, for the filters.
 export const listTags = async (userId: string): Promise<string[]> => {

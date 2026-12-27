@@ -209,7 +209,13 @@ Plan: `docs/plans/phase-3.md` (reviewed 2026-12-27).
   - Note: checked with real edits on Cloudinary and a throwaway MongoDB: seven edits in a row on one photo, a phone photo that has to be turned upright, and 50 versions saved at once.
   - Gotcha: the real check found what the unit tests missed: flip and filters copied the old version's whole record, so its old edits replaced the new one. Look at the pictures, not only at "200 OK".
   - Gotcha: `f_webp` with `q_auto` can send a JPEG. Cloudinary's sepia turns a photo yellow at low levels, so it's only on (80) or off.
-- [ ] 4. **Editor page:** before/after slider, timeline
+- [x] 4. **Editor page:** before/after slider, timeline
+  - Note: `/library/[id]`, opened with "Open in editor" in an image's details. Someone else's image, a deleted one and a wrong address all show the same "Image not found" page.
+  - Note: the slider is a normal range input over the picture, so dragging, touch and the arrow keys all work. "Compare" picks the "before" version; "Go to this version" changes the current one and keeps the newer versions.
+  - Note: `describeEdit()` (`lib/transforms/describe.ts`) puts an edit in words. An edit it doesn't know shows its name, so steps 6 and 7 add theirs there.
+  - Note: `runAction()` (`lib/run-action.ts`) holds the session and input checks that the library's and the editor's actions share.
+  - Gotcha: `proxy.ts` matched only `/library` itself; it now needs `/library/:path*`.
+  - Gotcha: the server doesn't know the visitor's time zone, so `LocalTime` fills dates in in the browser.
 - [ ] 5. **Basic edits:** crop, rotate, flip, resize, filters
 - [ ] 6. **AI edits:** restore, upscale, background remove, AI limits
 - [ ] 7. **AI edits with a prompt:** fill, remove, recolor, object replace, background replace

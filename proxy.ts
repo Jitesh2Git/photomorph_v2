@@ -5,7 +5,7 @@ const AUTH_PAGES = ["/sign-in", "/sign-up"];
 
 // Next 16's Proxy (formerly middleware) runs before the matched pages.
 // Signed-in visitors skip the sign-in and sign-up pages; signed-out visitors
-// go to sign-in instead of the profile or the library. Pages still check the session themselves.
+// go to sign-in instead of the profile, the library or the editor. Pages still check the session themselves.
 export const proxy = async (request: NextRequest) => {
   const onAuthPage = AUTH_PAGES.includes(request.nextUrl.pathname);
   try {
@@ -24,5 +24,5 @@ export const proxy = async (request: NextRequest) => {
 };
 
 export const config = {
-  matcher: ["/sign-in", "/sign-up", "/profile", "/library"],
+  matcher: ["/sign-in", "/sign-up", "/profile", "/library/:path*"],
 };

@@ -37,7 +37,13 @@ export const seedEdits = (id: string) =>
     if (!image) throw new Error(`No image ${id}`);
     const publicId = `local/users/${image.ownerId}/edit-${randomUUID()}`;
     const shared = { params: {}, cost: 0, createdAt: new Date() };
-    const crop = { n: 2, op: "crop", parent: 1, transformation: "c_crop,h_30,w_40" };
+    const crop = {
+      n: 2,
+      op: "crop",
+      params: { x: 0, y: 0, width: 40, height: 30 },
+      parent: 1,
+      transformation: "c_crop,h_30,w_40",
+    };
     const restore = { n: 3, op: "restore", parent: 2, transformation: null, publicId };
     const versions = [
       ...image.versions,
