@@ -37,7 +37,7 @@ From Cloudinary's and Vercel's docs, and from tests on the real account with one
 
 - **`cloudinary_ai: { limit: 15 }`** is the quota of the old "Cloudinary AI Background Removal" add-on, which Cloudinary plans to retire. It's separate from credits.
   - The docs count generative edits and upscale in transformations, not against this quota.
-  - One upscale, one fill and one background removal went through. `cloudinary_ai.usage` still said 0 right after, but the usage figures can be a day old. **Not settled yet:** whether background removal uses this quota on our account (15 per billing cycle) or 75 transformations. Step 1 reads it again a day later.
+  - One upscale, one fill and one background removal went through. **Background removal uses this quota on our account** (step 1).
 - **Cost of an AI edit**, on top of the normal 1 transformation (1,000 = 1 credit):
 
   | Edit                      | Cloudinary parameter                          | Transformations                    |
@@ -51,8 +51,8 @@ From Cloudinary's and Vercel's docs, and from tests on the real account with one
 
 - **An AI step is paid again in every new URL that contains it.** A thumbnail, a preview and an export of a restored image would cost 100 each, and a chain of three AI steps pays for all three at every new size. So AI results must be saved as files.
 - **AI results can be saved in one call:** `uploader.upload(<signed URL of the source>, { transformation })` applies the edit and stores only the result. It worked on `authenticated` images and answered when the file was ready: background removal 1.7 s, upscale 2.5 s, fill 5.2 s.
-  - The docs say it can also answer 420 `pending`. It didn't here; step 1 tries large photos.
-  - **Background removal of a JPG came back as a JPG**, without transparency. The format has to be asked for (PNG).
+  - It can also answer `pending`: one did in step 1.
+  - **Background removal of a JPG came back as a JPG**, without transparency. The format has to be asked for.
 - **Basic edits can be checked through the Upload API:** `uploader.explicit(publicId, { eager })` makes the edited image, gives its size, and reports a bad edit as `status: "failed"` with a reason. It has no hourly limit.
 - **Limits of the AI edits:** no transparent images for fill, remove, recolor, restore and object replace; upscale only under 4.2 MP; remove and object replace shouldn't be used on faces and hands; results can be blurred by Cloudinary's NSFW check. If object replace can't find the object, it answers 400.
 - **Free plan:** 10 MB per file and 25 MP per image, which also apply to saved results.
@@ -114,12 +114,12 @@ While the user moves a crop box or slider, the browser shows the change with CSS
 ### Saving an AI edit (diagram 8, without credits)
 
 1. Session, Zod, the owner's image, hard stop, limits. The limits are taken before the call and not given back on failure, because we don't know whether Cloudinary charges for failures.
-2. `upload` from the signed source URL with the edit, to a new `edit-<uuid>` file. JPG for normal results, PNG for transparent ones.
+2. `upload` from the signed source URL with the edit, to a new `edit-<uuid>` file. JPG for normal results, WebP for transparent ones.
 3. Check the answer (folder, format, at most 10 MB), like an upload. Delete the file if it's wrong.
 4. Add the version.
 
 - **Time:** our call gives up after 100 seconds and the page sets `maxDuration = 120`. After a timeout the file is deleted in case it arrived late.
-- **420 `pending`:** if step 1 sees it, look the file up with `getAsset()` a few times (each lookup takes from the Admin API budget).
+- **`pending`:** look the file up with `getAsset()` every 5 seconds, within the same 100 seconds (each lookup takes from the Admin API budget).
 - **Errors** become plain messages ("Couldn't find that object in the image"). Cloudinary's own error is never logged whole, because it can hold the secret.
 
 ### Limits until Phase 4
@@ -137,7 +137,7 @@ Cloudinary's usage figure can be a day old, so one day of everything must fit in
 - 300 transformations a day are 5 fills, or 2 restores, or 1 background replace. Together, all users get about 19 fills or 9 restores a day.
 - The amounts include the thumbnail and preview of each new image, and storing the AI files.
 - `takeFromLimit` can already count an amount, so AI edits take their real cost: new limits `ai-day`, `ai-day-everyone`, `edit-day`, `edit-day-everyone`.
-- If background removal turns out to use the 15 add-on edits, it also gets its own app-wide stop, read from `cloudinary_ai` in `usage()`.
+- Background removal uses the 15 add-on edits a month, so it also gets its own app-wide stop: at 12, read from `cloudinary_ai` in `usage()`, and 3 a day for everyone.
 - Local and production count separately but share the credits (decision 0008), so local AI testing stays light.
 - If the worst case ever happens anyway, Cloudinary pauses the account or emails us. There's no card, so never a bill.
 
@@ -172,7 +172,7 @@ Each merge deploys, so the limits land in the same step as the edits they protec
 | #   | Branch                 | What                                                                                                                                                                                                    | Checked by                                                             |
 | --- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | 0   | `docs/phase-3-plan`    | This plan, PROGRESS (Claude)                                                                                                                                                                            | User reviews and answers the open questions                            |
-| 1   | `chore/ai-check`       | `pnpm cloudinary:check --ai`: all eight edits once, a large photo, a rotated phone photo, a transparent image, a missing object, special characters; `cloudinary_ai` a day later; decision 0010, LOCKED | The output answers "To find out in step 1"; about 1 credit             |
+| 1   | `chore/ai-check`       | `pnpm cloudinary:check --ai`: all eight edits once, a large photo, a rotated phone photo, a transparent image, a missing object, special characters; `cloudinary_ai` a day later; decision 0010, LOCKED | The output answers "Found out in step 1"; about 1 credit               |
 | 2   | `feat/image-versions`  | Setup step `008-image-versions`, model fields, going back, the current version in the grid, deletes remove every file                                                                                   | Validator refuses bad versions; old images still work; no files left   |
 | 3   | `feat/transforms`      | `lib/transforms/`: the table, schemas, builders; `applyEdit` for basic edits; new and changed limits; stub `explicit`                                                                                   | Vitest; a crop saved on the real account                               |
 | 4   | `feat/editor-page`     | `/library/[id]`, before/after slider, timeline, going back                                                                                                                                              | In the browser, light, dark and phone width                            |
@@ -183,16 +183,20 @@ Each merge deploys, so the limits land in the same step as the edits they protec
 | 9   | `test/editor-e2e`      | The journeys above that the earlier steps don't cover yet                                                                                                                                               | CI green                                                               |
 | 10  | `chore/phase-3-review` | CLAUDE.md, PROGRESS, LOCKED, diagrams 5, 8 and 10, tag `v0.3.0`                                                                                                                                         | Tag on GitHub                                                          |
 
-## To find out in step 1
+## Found out in step 1 (2026-12-27)
 
-These need real AI edits or a day's wait. None changes the overall design.
+`pnpm cloudinary:check --ai` on the real account:
 
-1. Does background removal use the 15 add-on edits? If so, it gets its own stop.
-2. How long do AI edits take on a 10 MB photo, and does Cloudinary ever answer 420 `pending`?
-3. Can a PNG result pass 10 MB, and what happens then? If it's refused, make the image smaller first or save as WebP.
-4. Does Cloudinary report the width and height of a phone photo before or after turning it upright? Crop boxes depend on it.
-5. What does a transparent image or a missing object answer, and are failed edits charged?
-6. Does opening a preview made with `explicit` count a second time? The limits assume it does.
+1. **Background removal uses the 15 add-on edits.** The quota is for the whole app and stops when it's used up. The figure lags by minutes at least. So step 6 adds a stop at 12 of 15, read from `usage()`, and at most 3 a day for everyone.
+2. **Time:** most edits took 1 to 11 seconds, also on a 22 MP photo (5.8 s). **One object replace answered `pending` after 30 seconds,** without a size or format. So `pending` must be handled: look the file up every 5 seconds, 100 seconds in all.
+3. **A 22 MP PNG result was refused** (15 MB, the limit is 10). As WebP it was 0.6 MB, so transparent results are WebP.
+4. **A phone photo's width and height are reported upright,** as it's shown, so crop boxes need no correction.
+5. **Refusals:** fill on a transparent image, a fill whose result passes 25 MP, and object replace with a missing object answer 400 with a reason. **Remove with a missing object answers with the unchanged photo,** so the editor says what to do when nothing changed. A fill's result size is checked before the call.
+6. **A preview made by `explicit` counts once if its address ends in the same format** (`….webp`). Without the ending, Cloudinary makes it again.
+7. **An upload that timed out here still arrived on Cloudinary,** so deleting after a timeout is needed.
+8. Prompts with accents, apostrophes and hyphens work.
+
+**Still open until the usage figure is complete (a day later):** whether background removal costs 75 transformations as well, and whether refused edits are charged. The limits assume both.
 
 ## Decisions taken at review (2026-12-27)
 

@@ -1,10 +1,12 @@
 // pnpm cloudinary:check: tests the real Cloudinary account with the keys in .env.local.
 // It uploads two tiny images, checks which URLs work, prints the usage fields, then
 // deletes the images. Costs a handful of transformations (1,000 = 1 credit).
+// With `--ai` it tries the AI edits instead (cloudinary-ai-check.mts, about 1 credit).
 // Like db-setup.mts, it runs in plain Node, so it can't import lib/cloudinary.ts.
 import { existsSync } from "node:fs";
 import { crc32, deflateSync } from "node:zlib";
 import { v2 as cloudinary } from "cloudinary";
+import { checkAiEdits } from "./cloudinary-ai-check.mts";
 
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 const setting = (name: string) => {
@@ -22,6 +24,13 @@ cloudinary.config({
   api_secret: setting("CLOUDINARY_API_SECRET"),
   secure: true,
 });
+
+const ai = process.argv.indexOf("--ai");
+if (ai !== -1) {
+  await checkAiEdits(cloudinary, process.argv.slice(ai + 1));
+  console.log(JSON.stringify(await cloudinary.api.usage(), null, 2));
+  process.exit();
+}
 
 // A 64x64 plain blue PNG, made here so the repo needs no test image.
 const tinyPng = () => {

@@ -183,10 +183,17 @@ Plan: `docs/plans/phase-3.md` (reviewed 2026-12-27).
 - [x] 0. **Plan:** `docs/plans/phase-3.md` reviewed, open questions answered
   - Note: AI results are saved as their own files, because Cloudinary charges an AI step again in every new URL that contains it. Daily limits for uploads and downloads go down to make room for AI edits. ZIP keeps the originals.
   - Note: tested on the real account with one small photo: upscale, fill and background removal saved as new files in 2 to 5 seconds, and `explicit` with `eager` checks a basic edit.
-  - Note: `cloudinary_ai: { limit: 15 }` is the old Background Removal add-on's quota, separate from credits. It still showed 0 used right after one background removal, but the figure can be a day old: read it again in step 1.
+  - Note: `cloudinary_ai: { limit: 15 }` is the old Background Removal add-on's quota, separate from credits. It showed 0 used right after one background removal, and 1 half an hour later: see step 1.
   - Gotcha: background removal of a JPG gives a JPG without transparency unless PNG is asked for.
   - Gotcha: Cloudinary's library takes a `transformation` string as the name of a saved one. Use `raw_transformation`.
-- [ ] 1. **AI check on the real account:** all eight edits, large and unusual images, `cloudinary_ai`; decision 0010
+- [x] 1. **AI check on the real account:** all eight edits, large and unusual images, `cloudinary_ai`; decision 0010
+  - Note: `pnpm cloudinary:check --ai` (`scripts/cloudinary-ai-check.mts`) runs them all for about 1.1 credits; `--ai upscale fill` runs only those. It saves the results in a temporary folder to look at and deletes its files from Cloudinary. All eight edits work on `authenticated` images.
+  - Note: background removal uses the add-on's 15 edits a month, shared by local and production. Step 6 gives it its own stop.
+  - Note: the new daily limits are in LOCKED.md; the code still has the old ones until step 3.
+  - Note: to read again on 2026-12-28 with the usage figure (1,079 transformations and 4 of 15 background removals at 09:47 UTC). If it stays under about 1,300, background removal costs only the add-on quota, as it looks now; about 1,400 or more means 75 transformations each as well. Five were tried: 4 means the refused one wasn't counted.
+  - Gotcha: a slow edit answers `pending` without a size (an object replace did, after 30 seconds). Look the file up until it's there.
+  - Gotcha: an address must end in `.webp` to reuse the preview `explicit` made; without it Cloudinary makes and counts it again.
+  - Gotcha: remove with an object that isn't in the photo answers with the unchanged photo, not an error.
 - [ ] 2. **Image versions:** setup step `008`, going back, deletes remove every file
 - [ ] 3. **Transforms:** the server table, saving basic edits, limits
 - [ ] 4. **Editor page:** before/after slider, timeline
