@@ -52,7 +52,8 @@ const DeleteAccount = () => {
       <CardHeader>
         <CardTitle>Delete account</CardTitle>
         <CardDescription>
-          Deletes your account and signs you out everywhere. This can't be undone.
+          Deletes your account and all your images, and signs you out everywhere. This can't be
+          undone.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -65,7 +66,8 @@ const DeleteAccount = () => {
               <AlertDialogHeader>
                 <AlertDialogTitle>Delete your account?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  Your account is deleted for good. Enter your password to confirm.
+                  Your account, images and albums are deleted for good. Enter your password to
+                  confirm.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <FieldGroup className="my-4">

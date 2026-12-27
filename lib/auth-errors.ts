@@ -10,6 +10,8 @@ const messages: Record<string, string> = {
   USERNAME_IS_ALREADY_TAKEN: "That username is taken. Try another.",
   USERNAME_TOO_SHORT: "Use at least 3 characters.",
   USERNAME_TOO_LONG: "Use 30 characters or fewer.",
+  ACCOUNT_CLEANUP_FAILED:
+    "Your images couldn't all be deleted, so your account is still here. Try again later.",
   INVALID_USERNAME: "Use only letters, numbers, _ and .",
 };
 

@@ -67,14 +67,13 @@ describe("imageUrl", () => {
 });
 
 describe("deleteUserAssets", () => {
-  it("deletes only this user's prefix, until there are no more batches", async () => {
+  it("deletes only this user's prefix, and returns the next batch's cursor", async () => {
     const spy = vi
       .spyOn(cloudinary.api, "delete_resources_by_prefix")
-      .mockResolvedValueOnce({ next_cursor: "more" })
-      .mockResolvedValueOnce({});
-    await deleteUserAssets(userId);
-    expect(spy).toHaveBeenCalledTimes(2);
-    for (const [prefix] of spy.mock.calls) expect(prefix).toBe(`local/users/${userId}/`);
+      .mockResolvedValue({ next_cursor: "more" });
+    expect(await deleteUserAssets(userId)).toBe("more");
+    expect(spy.mock.calls[0]?.[0]).toBe(`local/users/${userId}/`);
+    await deleteUserAssets(userId, "more");
     expect(spy.mock.calls[1]?.[1]).toMatchObject({ next_cursor: "more" });
   });
 });

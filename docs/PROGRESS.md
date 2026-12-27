@@ -124,13 +124,16 @@ Plan: `docs/plans/phase-2.md` (reviewed 2026-12-13; decision 0008: one Cloudinar
   - Note: instead of the planned `HARD_STOP_TEST_PERCENT` setting, e2e writes the reading into `photomorph_test` (`e2e/app-state.ts`), so production code has no test switch. Checked on a throwaway MongoDB: 30 requests at once make one Cloudinary call, and the call budget is exact.
   - Gotcha: Cloudinary's usage figure can be a day old, so the 20% margin has to cover a day of use. Phase 3 should count its own AI edits as well.
   - Gotcha: Cloudinary errors are plain objects that can include the API secret: log only the message.
-- [ ] 4. **Upload signing and account clean-up** (both before uploads go live in step 5)
+- [x] 4. **Upload signing and account clean-up** (both before uploads go live in step 5)
   - [x] 4a. Upload signing: `user_rate_limits`, `requestUpload`, `completeUpload`
   - Note: server actions `requestUpload({ fileName, size, type })` and `completeUpload({ publicId, fileName })` in `app/library/actions.ts` check the session (`getUserId()`, `lib/session.ts`) and the input; the work is in `lib/uploads.ts`. Nothing calls them until 4b is live and step 5 adds the page.
   - Note: `takeFromLimit(who, action)` (`lib/rate-limits.ts`, setup step `007`): 30 uploads per 10 minutes and 100 a day per user, 300 a day for everyone. The daily limits were added to the plan because Cloudinary's usage figure can be a day old: 300 files of 10 MB are at most 3 credits, inside the 20% margin.
   - Note: tested on the real account with tiny images: PNG and HEIC work; a GIF is refused by Cloudinary, and deleted by `completeUpload` if it gets in another way; changing any signed field gives "Invalid Signature"; `overwrite: false` (signed) means a signature can't replace an image that was already checked; finishing twice at once saves one image.
   - Note: left for later: a file uploaded but never completed (tab closed) stays on Cloudinary, unseen, until the account is deleted.
-  - [ ] 4b. Account clean-up: Cloudinary images, `images`, `albums` and rate limits deleted with the account (moved from step 11)
+  - [x] 4b. Account clean-up: Cloudinary images, `images`, `albums` and rate limits deleted with the account (moved from step 11)
+  - Note: `deleteUserData()` (`lib/account-cleanup.ts`) runs in Better Auth's `user.deleteUser.beforeDelete`, after the password check. Cloudinary goes first, by folder, so uploads that were never completed are deleted too. If anything fails, the account is kept, the user sees why (`ACCOUNT_CLEANUP_FAILED`), and deleting again finishes the job.
+  - Note: tested with real images and two users on a throwaway MongoDB: a wrong password or a failing Cloudinary deletes nothing; a real deletion leaves no files or records of that user, and the other user keeps everything.
+  - Note: left for later: a signed form lasts an hour, so an upload already started when the account is deleted can still leave a file. Cloudinary also keeps the user's empty folder.
 - [ ] 5. **Upload UI:** `/library`, drag and drop, picker, paste, progress
 - [ ] 6. **URL import**
 - [ ] 7. **Library grid:** thumbnails, pagination, details, filters
