@@ -117,7 +117,13 @@ Plan: `docs/plans/phase-2.md` (reviewed 2026-12-13; decision 0008: one Cloudinar
   - Note: checked on a throwaway MongoDB: model writes pass the validators, 17 bad documents sent straight to the driver are refused, and the grid and each filter use an index without sorting in memory.
   - Note: the filter indexes also hold `createdAt` and `_id`, for sorted pages that never skip or repeat an image. Album names are unique per owner ignoring case ("Cats" = "cats"). Only `private` is allowed until Phase 5 adds a setup step for sharing.
   - Gotcha: Mongoose drops empty objects by default, so the original's `params: {}` needs `minimize: false`. `validateSync()` is deprecated: use `await doc.validate()`.
-- [ ] 3. **Hard stops:** `app_state`, Cloudinary usage, Atlas storage, Admin API budget, banner
+- [x] 3. **Hard stops:** `app_state`, Cloudinary usage, Atlas storage, Admin API budget, banner
+  - Note: `getHardStop()` (`lib/hard-stops.ts`) returns why uploads and AI must stop (`cloudinary` at 80% of credits, `storage` at 450 MB, `unknown` when no reading is under a day old), or null. The rules and messages are in `lib/hard-stop-rules.ts`. Upload signing (4a), URL import (6) and AI edits (Phase 3) must call it first. `HardStopBanner` in the layout shows the first two to everyone.
+  - Note: readings live in `app_state` (setup step `006`) and refresh at most every 10 minutes; one request does the work while others use the last value. A failed check retries after a minute.
+  - Note: `takeAdminCall(limit)` counts Cloudinary Admin API calls per clock hour: 400 for uploads, 480 for upkeep (500 is the free limit). Call it before every Admin API call. Local and production count separately but share the 500.
+  - Note: instead of the planned `HARD_STOP_TEST_PERCENT` setting, e2e writes the reading into `photomorph_test` (`e2e/app-state.ts`), so production code has no test switch. Checked on a throwaway MongoDB: 30 requests at once make one Cloudinary call, and the call budget is exact.
+  - Gotcha: Cloudinary's usage figure can be a day old, so the 20% margin has to cover a day of use. Phase 3 should count its own AI edits as well.
+  - Gotcha: Cloudinary errors are plain objects that can include the API secret: log only the message.
 - [ ] 4. **Upload signing and account clean-up** (both before uploads go live in step 5)
   - [ ] 4a. Upload signing: `user_rate_limits`, `requestUpload`, `completeUpload`
   - [ ] 4b. Account clean-up: Cloudinary images, `images`, `albums` and rate limits deleted with the account (moved from step 11)

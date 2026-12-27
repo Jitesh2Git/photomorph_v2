@@ -9,9 +9,10 @@ import { step as username } from "./db-setup/002-username.mts";
 import { step as rateLimits } from "./db-setup/003-rate-limits.mts";
 import { step as images } from "./db-setup/004-images.mts";
 import { step as albums } from "./db-setup/005-albums.mts";
+import { step as appState } from "./db-setup/006-app-state.mts";
 import type { SetupStep } from "./db-setup/lib.mts";
 
-const steps: SetupStep[] = [auth, username, rateLimits, images, albums];
+const steps: SetupStep[] = [auth, username, rateLimits, images, albums, appState];
 
 // The shell's MONGODB_URI wins over .env.local (loadEnvFile doesn't override).
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");

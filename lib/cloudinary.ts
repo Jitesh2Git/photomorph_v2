@@ -78,4 +78,4 @@ export const deleteUserAssets = async (userId: string) => {
 };
 
 // Admin API. The account's usage over the last 30 days, both environments together.
-export const getUsage = () => cloudinary.api.usage();
+export const getUsage = () => cloudinary.api.usage({ timeout: 5000 });

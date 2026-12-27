@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { Suspense } from "react";
+import HardStopBanner from "@/components/hard-stop-banner";
 import SiteHeader from "@/components/site-header";
 import ThemeProvider from "@/components/theme-provider";
 import "./globals.css";
@@ -34,6 +36,9 @@ const RootLayout = ({ children }: LayoutProps<"/">) => {
           disableTransitionOnChange
         >
           <SiteHeader />
+          <Suspense fallback={null}>
+            <HardStopBanner />
+          </Suspense>
           <main className="flex-1">{children}</main>
         </ThemeProvider>
       </body>
