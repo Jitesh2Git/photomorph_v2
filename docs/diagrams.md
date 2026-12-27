@@ -247,9 +247,9 @@ sequenceDiagram
   participant C as Cloudinary
   participant D as MongoDB
 
-  U->>A: requestUploadSignature(fileName, size, type)
+  U->>A: requestUpload(fileName, size, type)
   A->>A: session, size up to 10 MB, JPG/PNG/WebP/HEIC
-  A->>D: per-user rate limit, Cloudinary under 80%? Atlas space ok?
+  A->>D: per-user and daily limits, Cloudinary under 80%? Atlas space ok?
   A-->>U: signature, timestamp, folder users/userId, public_id
   U->>C: POST file with the signature
   C-->>U: public_id, bytes, format, width, height

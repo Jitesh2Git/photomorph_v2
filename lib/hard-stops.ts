@@ -52,6 +52,13 @@ export const takeAdminCall = async (limit: number) => {
   return (before.calls ?? 0) < limit;
 };
 
+// Whether the current hour still has calls left under `limit`, without taking one.
+export const hasAdminCalls = async (limit: number) => {
+  const used = await (await appState()).findOne({ _id: "admin_api" });
+  const thisHour = Math.floor(Date.now() / HOUR_MS) * HOUR_MS;
+  return used?.windowStart?.getTime() !== thisHour || (used.calls ?? 0) < limit;
+};
+
 const usageSchema = z.object({ credits: z.object({ used_percent: z.number().min(0) }) });
 
 const readers: Record<ReadingId, () => Promise<number>> = {

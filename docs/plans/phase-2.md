@@ -101,7 +101,7 @@ A signed-in user has a private image library: upload images (drag and drop, file
 1. **`requestUpload(fileName, size, type)`, a server action:**
    - session;
    - size of 10 MB or less, and type in JPG/PNG/WebP/HEIC: an early, friendly check;
-   - per-user rate limit of 30 uploads per 10 minutes;
+   - rate limits: 30 uploads per 10 minutes and 100 a day per user, 300 a day for everyone;
    - hard stops (Cloudinary under 80 %, Atlas storage OK).
 
    It returns `{ cloudName, apiKey, timestamp, signature, public_id, asset_folder, allowed_formats }`.
