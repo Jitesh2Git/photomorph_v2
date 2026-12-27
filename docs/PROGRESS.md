@@ -168,7 +168,11 @@ Plan: `docs/plans/phase-2.md` (reviewed 2026-12-13; decision 0008: one Cloudinar
   - Note: `e2e/cloudinary-stub.ts` stands in for Cloudinary, in memory: it checks upload signatures and API keys like the real one. `e2e/cloudinary.spec.ts` uses it for whole journeys: upload, a disguised file, import, delete, bulk delete, picture, account deletion, and a user who sends another user's image id (always refused).
   - Note: the app has no test code for it. Cloudinary's own library reads `CLOUDINARY_URL` and sends its calls there; `lib/env.ts` refuses that setting (and `CLOUDINARY_API_PROXY`) unless the cloud name is the tests' fake one, because it would also send the real secret there.
   - Gotcha: pressing Escape while a confirmation is still closing doesn't reach the dialog behind it. Wait until it's hidden, then use "Close".
-- [ ] 13. **Phase review:** tag `v0.2.0`
+- [x] 13. **Phase review:** tag `v0.2.0`
+  - Note: diagrams, LOCKED (the limits added on the way: uploads, ZIP, albums) and the plan match what was built. Before the tag, the user tries every feature on the live site.
+  - Note: changes to the plan along the way: account clean-up moved from step 11 to 4b; daily limits for uploads and ZIP downloads; each profile picture gets a new name instead of overwriting; the Cloudinary stand-in needs no switch in the app.
+  - Note: left for later: a file uploaded but never finished (the tab closed in between) stays on Cloudinary until the account is deleted, and empty folders stay behind. Both are small; look again if storage grows.
+  - Note: for Phase 3: find out what counts towards `cloudinary_ai: { limit: 15 }` in `usage()` before building AI edits.
 
 ## Phase 3: Editor, transforms and versions
 

@@ -1,6 +1,6 @@
 # Phase 2 plan: Library and upload
 
-Planned 2026-12-13, after `v0.1.0`. Checklist and progress: `docs/PROGRESS.md`. Locked rules: `docs/LOCKED.md` (limits, security rules, features 1–2). Status: **reviewed**; open questions answered (one Cloudinary account, decision 0008; e2e stubs Cloudinary).
+Planned 2026-12-13, after `v0.1.0`. Checklist and progress: `docs/PROGRESS.md`. Locked rules: `docs/LOCKED.md` (limits, security rules, features 1–2). Status: **done** (steps 1–13); open questions answered (one Cloudinary account, decision 0008; e2e stubs Cloudinary).
 
 ## Goal
 
@@ -188,4 +188,4 @@ Each merge deploys. So the Cloudinary keys must be in Vercel before step 4, and 
    - root folders `local/` and `prod/`;
    - a key pair per environment;
    - shared credits, so local testing stays light.
-2. **E2E stubs Cloudinary** at `lib/cloudinary.ts`, switched on by an env setting that's refused in production. CI never spends credits. Real uploads are checked by hand in each step, locally and on production.
+2. **E2E stubs Cloudinary.** Built differently in step 12: the app has no switch. Cloudinary's own library sends its calls to a stand-in (`CLOUDINARY_URL`), and `lib/env.ts` refuses that setting with real keys. CI never spends credits. Real uploads are checked by hand in each step, locally and on production.
