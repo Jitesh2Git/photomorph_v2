@@ -6,6 +6,7 @@ import {
   MAX_TAG_LENGTH,
   MAX_TAGS,
   MAX_TITLE_LENGTH,
+  MAX_VERSIONS,
 } from "@/lib/image-limits";
 
 const wholeNumber = { validator: Number.isInteger, message: "{PATH} must be a whole number" };
@@ -16,10 +17,21 @@ const versionSchema = new Schema(
     n: { type: Number, required: true, min: 1, validate: wholeNumber },
     op: { type: String, required: true },
     params: { type: Schema.Types.Mixed, required: true, default: () => ({}) },
-    // The Cloudinary transformation that makes this version; null for the original.
+    // The basic edits made on this version's file, as a Cloudinary transformation; null for
+    // none.
     transformation: { type: String, default: null },
     cost: { type: Number, required: true, min: 0, default: 0, validate: wholeNumber },
     createdAt: { type: Date, required: true, default: () => new Date() },
+    // The version it was made from; missing for the original.
+    parent: { type: Number, min: 1, validate: wholeNumber },
+    // The AI result it's built on. Missing: the image's original file.
+    publicId: { type: String },
+    // In pixels. Missing: the same as the original.
+    width: { type: Number, min: 1, validate: wholeNumber },
+    height: { type: Number, min: 1, validate: wholeNumber },
+    // Only on the version that made the file `publicId`.
+    format: { type: String, enum: ALLOWED_FORMATS },
+    bytes: { type: Number, min: 1, max: MAX_IMAGE_BYTES, validate: wholeNumber },
   },
   // minimize: false keeps the original's empty `params`, which the database requires.
   { _id: false, minimize: false },
@@ -65,10 +77,16 @@ const imageSchema = new Schema(
     versions: {
       type: [versionSchema],
       default: () => [{ n: 1, op: "original" }],
-      validate: {
-        validator: (versions: unknown[]) => versions.length > 0,
-        message: "An image needs its original version",
-      },
+      validate: [
+        {
+          validator: (versions: unknown[]) => versions.length > 0,
+          message: "An image needs its original version",
+        },
+        {
+          validator: (versions: unknown[]) => versions.length <= MAX_VERSIONS,
+          message: `An image can have up to ${MAX_VERSIONS} versions`,
+        },
+      ],
     },
   },
   {

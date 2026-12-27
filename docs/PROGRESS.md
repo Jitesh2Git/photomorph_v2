@@ -194,7 +194,13 @@ Plan: `docs/plans/phase-3.md` (reviewed 2026-12-27).
   - Gotcha: a slow edit answers `pending` without a size (an object replace did, after 30 seconds). Look the file up until it's there.
   - Gotcha: an address must end in `.webp` to reuse the preview `explicit` made; without it Cloudinary makes and counts it again.
   - Gotcha: remove with an object that isn't in the photo answers with the unchanged photo, not an error.
-- [ ] 2. **Image versions:** setup step `008`, going back, deletes remove every file
+- [x] 2. **Image versions:** setup step `008`, going back, deletes remove every file
+  - Note: `lib/versions.ts`: `currentVersionOf()` gives the file, edits and size to show, and `filesOf()` every file to delete. The grid and details use the current version; the file size is left out for a basic edit, because it isn't known until export. ZIP keeps the originals.
+  - Note: the new version fields are optional, so existing images need no change. A version's `publicId` must be an AI result (`edit-<uuid>`), which `completeUpload` refuses as an upload.
+  - Note: an image that was never edited is deleted as before. One with AI results, and every bulk delete, goes through the Admin API with up to 100 files a call, and leaves MongoDB only when all its files are gone.
+  - Note: `goToVersion()` (`lib/images.ts`) is ready; its server action comes with the button in step 4.
+  - Note: checked on a throwaway MongoDB: an image from before step `008` can still be changed, bad versions are refused, and nobody can move another user's image to another version.
+  - Note: for step 6: an AI edit that finishes while its image is being deleted must delete its own file.
 - [ ] 3. **Transforms:** the server table, saving basic edits, limits
 - [ ] 4. **Editor page:** before/after slider, timeline
 - [ ] 5. **Basic edits:** crop, rotate, flip, resize, filters

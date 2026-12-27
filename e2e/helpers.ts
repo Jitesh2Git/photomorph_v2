@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 import { type Db, MongoClient, ObjectId } from "mongodb";
 import { E2E_MONGODB_URI } from "./test-env";
@@ -26,6 +27,26 @@ export const signUp = async (page: Page, name: string) => {
   await expect(page).toHaveURL("/");
   return email;
 };
+
+// Gives an image a crop and an AI result, as the editor will: version 3 is the current one.
+// Returns the name of the AI result's file.
+export const seedEdits = (id: string) =>
+  withDb(async (db) => {
+    const images = db.collection("images");
+    const image = await images.findOne({ _id: new ObjectId(id) });
+    if (!image) throw new Error(`No image ${id}`);
+    const publicId = `local/users/${image.ownerId}/edit-${randomUUID()}`;
+    const shared = { params: {}, cost: 0, createdAt: new Date() };
+    const crop = { n: 2, op: "crop", parent: 1, transformation: "c_crop,h_30,w_40" };
+    const restore = { n: 3, op: "restore", parent: 2, transformation: null, publicId };
+    const versions = [
+      ...image.versions,
+      { ...shared, ...crop, width: 40, height: 30 },
+      { ...shared, ...restore, width: 40, height: 30, format: "jpg", bytes: 2048 },
+    ];
+    await images.updateOne({ _id: image._id }, { $set: { versions, currentVersion: 3 } });
+    return publicId;
+  });
 
 // Adds images to a user's library, straight into the database: "Image 1" is the oldest.
 // Each pair shares its time, so paging has ties to get right.

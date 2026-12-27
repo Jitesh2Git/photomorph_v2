@@ -81,6 +81,14 @@ describe("imageUrl", () => {
     expect(small).toBeDefined();
     expect(small).not.toBe(original);
   });
+
+  it("puts a version's own edits before the size it's shown in", () => {
+    const url = imageUrl(`local/users/${userId}/photo`, [
+      { raw_transformation: "c_crop,h_300,w_400/a_90" },
+      { width: 400, crop: "fill" },
+    ]);
+    expect(url).toContain("/c_crop,h_300,w_400/a_90/c_fill,w_400/");
+  });
 });
 
 describe("deleteUserAssets", () => {
@@ -108,5 +116,8 @@ describe("isImageId and isAvatarId", () => {
     expect([isImageId(theirs, image), isAvatarId(theirs, avatar)]).toEqual([false, false]);
     const detour = newPublicId(theirs).replace(theirs, `${mine}/../${theirs}`);
     expect(isImageId(mine, detour)).toBe(false);
+    // An AI result can't be finished as an upload: two images would share its file.
+    const uuid = image.split("/").pop();
+    expect(isImageId(mine, `local/users/${mine}/edit-${uuid}`)).toBe(false);
   });
 });

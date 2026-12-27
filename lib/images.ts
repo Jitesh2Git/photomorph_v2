@@ -1,19 +1,38 @@
 import "server-only";
+import type { ImageTransformationOptions } from "cloudinary";
 import { Types, type UpdateQuery } from "mongoose";
 import { deleteAsset, deleteAssets, imageUrl } from "@/lib/cloudinary";
 import { getClient } from "@/lib/db";
 import { ADMIN_CALLS_FOR_UPKEEP, getHardStop, takeAdminCall } from "@/lib/hard-stops";
+import { MAX_DELETE } from "@/lib/image-limits";
 import { takeFromLimit } from "@/lib/rate-limits";
 import type { LibraryQuery } from "@/lib/validation/library";
+import { currentVersionOf, filesOf } from "@/lib/versions";
 import { AlbumModel } from "@/models/album";
 import { type ImageFields, ImageModel } from "@/models/image";
 
 export const PAGE_SIZE = 40;
 
+// All that's needed to know an image's files.
+const FILES = { publicId: 1, versions: 1 };
+
 const NOT_FOUND = { ok: false as const, message: "Image not found." };
 
 const cursorOf = (image: { _id: Types.ObjectId; createdAt: Date }) =>
   `${image.createdAt.getTime()}-${image._id}`;
+
+// Signed on the server; f_auto also turns HEIC into something every browser shows. The
+// version's own edits come first, then the size to show it in.
+const shownUrl = (
+  { publicId, transformation }: ReturnType<typeof currentVersionOf>,
+  size: ImageTransformationOptions,
+) => {
+  const display = { ...size, fetch_format: "auto", quality: "auto" };
+  return imageUrl(
+    publicId,
+    transformation ? [{ raw_transformation: transformation }, display] : display,
+  );
+};
 
 // One page of a user's images. The filter always starts with the owner.
 export const getLibraryPage = async (userId: string, query: LibraryQuery) => {
@@ -55,33 +74,23 @@ export const getLibraryPage = async (userId: string, query: LibraryQuery) => {
   return {
     total,
     nextAfter: found.length > PAGE_SIZE && last ? cursorOf(last) : null,
-    images: shown.map((image) => ({
-      id: image._id.toString(),
-      title: image.title,
-      format: image.format,
-      width: image.width,
-      height: image.height,
-      bytes: image.bytes,
-      createdAt: image.createdAt.toISOString(),
-      tags: image.tags,
-      albumIds: image.albumIds.map(String),
-      favourite: image.favourite,
-      // Signed on the server; f_auto also turns HEIC into something every browser shows.
-      thumbnailUrl: imageUrl(image.publicId, {
-        width: 400,
-        height: 400,
-        crop: "fill",
-        fetch_format: "auto",
-        quality: "auto",
-      }),
-      previewUrl: imageUrl(image.publicId, {
-        width: 1200,
-        height: 1200,
-        crop: "limit",
-        fetch_format: "auto",
-        quality: "auto",
-      }),
-    })),
+    images: shown.map((image) => {
+      const current = currentVersionOf(image);
+      return {
+        id: image._id.toString(),
+        title: image.title,
+        format: current.format,
+        width: current.width,
+        height: current.height,
+        bytes: current.bytes,
+        createdAt: image.createdAt.toISOString(),
+        tags: image.tags,
+        albumIds: image.albumIds.map(String),
+        favourite: image.favourite,
+        thumbnailUrl: shownUrl(current, { width: 400, height: 400, crop: "fill" }),
+        previewUrl: shownUrl(current, { width: 1200, height: 1200, crop: "limit" }),
+      };
+    }),
   };
 };
 
@@ -125,16 +134,49 @@ export const setInAlbum = async (userId: string, id: string, albumId: string, in
   );
 };
 
-// The file goes first: if Cloudinary fails, the image stays and can be deleted again.
+// Goes back (or forward) to a version. The others stay, so nothing is lost.
+export const goToVersion = async (userId: string, id: string, n: number) => {
+  await getClient();
+  const { matchedCount } = await ImageModel.updateOne(
+    { _id: id, ownerId: userId, "versions.n": n },
+    { $set: { currentVersion: n } },
+  );
+  return matchedCount === 1 ? { ok: true as const } : NOT_FOUND;
+};
+
+// Deletes files from Cloudinary, up to 100 per Admin API call, and returns the ones that
+// are gone. Stops at the first call that fails or isn't allowed.
+const deleteFiles = async (publicIds: string[]) => {
+  const gone = new Set<string>();
+  for (let start = 0; start < publicIds.length; start += MAX_DELETE) {
+    if (!(await takeAdminCall(ADMIN_CALLS_FOR_UPKEEP))) return { gone, busy: true };
+    const group = publicIds.slice(start, start + MAX_DELETE);
+    const deleted = await deleteAssets(group).catch(() => []);
+    for (const publicId of deleted) gone.add(publicId);
+    if (deleted.length < group.length) break;
+  }
+  return { gone, busy: false };
+};
+
+const BUSY = "The app is busy right now. Try again in an hour.";
+
+// The files go first: if Cloudinary fails, the image stays and can be deleted again.
 export const deleteImage = async (userId: string, id: string) => {
   await getClient();
-  const image = await ImageModel.findOne({ _id: id, ownerId: userId }, { publicId: 1 }).lean();
+  const image = await ImageModel.findOne({ _id: id, ownerId: userId }, FILES).lean();
   if (!image) return NOT_FOUND;
 
-  const answer = await deleteAsset(image.publicId).catch(() => null);
-  // "not found": an earlier try already deleted the file.
-  if (answer?.result !== "ok" && answer?.result !== "not found") {
-    return { ok: false as const, message: "The image couldn't be deleted. Try again." };
+  const failed = { ok: false as const, message: "The image couldn't be deleted. Try again." };
+  const files = filesOf(image);
+  if (files.length === 1) {
+    // Most images: this call doesn't count towards the hourly budget.
+    const answer = await deleteAsset(image.publicId).catch(() => null);
+    // "not found": an earlier try already deleted the file.
+    if (answer?.result !== "ok" && answer?.result !== "not found") return failed;
+  } else {
+    const { gone, busy } = await deleteFiles(files);
+    if (busy) return { ok: false as const, message: BUSY };
+    if (gone.size < files.length) return failed;
   }
   await ImageModel.deleteOne({ _id: id, ownerId: userId });
   return { ok: true as const };
@@ -144,27 +186,21 @@ export const deleteImage = async (userId: string, id: string) => {
 // `deleted` can be above 0 when it failed: Cloudinary may delete only some of the files.
 export const deleteImages = async (userId: string, ids: string[]) => {
   await getClient();
-  const images = await ImageModel.find(
-    { _id: { $in: ids }, ownerId: userId },
-    { publicId: 1 },
-  ).lean();
+  const images = await ImageModel.find({ _id: { $in: ids }, ownerId: userId }, FILES).lean();
   if (images.length === 0) return { ok: false as const, message: "Images not found.", deleted: 0 };
-  if (!(await takeAdminCall(ADMIN_CALLS_FOR_UPKEEP))) {
-    const message = "The app is busy right now. Try again in an hour.";
-    return { ok: false as const, message, deleted: 0 };
-  }
 
-  // The files go first, as in deleteImage.
-  const gone = await deleteAssets(images.map((image) => image.publicId)).catch(() => []);
-  await ImageModel.deleteMany({ ownerId: userId, publicId: { $in: gone } });
-  if (gone.length < images.length) {
-    const message =
-      gone.length === 0
+  // The files go first, as in deleteImage. An image goes once all of its files are gone.
+  const { gone, busy } = await deleteFiles(images.flatMap(filesOf));
+  const done = images.filter((image) => filesOf(image).every((file) => gone.has(file)));
+  await ImageModel.deleteMany({ _id: { $in: done.map(({ _id }) => _id) }, ownerId: userId });
+  if (done.length < images.length) {
+    const failed =
+      done.length === 0
         ? "The images couldn't be deleted. Try again."
         : "Some images couldn't be deleted. Try again.";
-    return { ok: false as const, message, deleted: gone.length };
+    return { ok: false as const, message: busy ? BUSY : failed, deleted: done.length };
   }
-  return { ok: true as const, deleted: gone.length };
+  return { ok: true as const, deleted: done.length };
 };
 
 // The signed addresses of up to MAX_ZIP originals. Downloads use up the same Cloudinary
