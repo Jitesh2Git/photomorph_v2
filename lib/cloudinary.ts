@@ -65,18 +65,15 @@ export const getAsset = (publicId: string) =>
 export const deleteAsset = (publicId: string) =>
   cloudinary.uploader.destroy(publicId, { type: DELIVERY_TYPE, invalidate: true });
 
-// Admin API. Cloudinary deletes in batches and returns a cursor while there are more.
-export const deleteUserAssets = async (userId: string) => {
-  const prefix = `${userFolder(userId)}/`;
-  let cursor: string | undefined;
-  do {
-    const result = await cloudinary.api.delete_resources_by_prefix(prefix, {
-      type: DELIVERY_TYPE,
-      invalidate: true,
-      next_cursor: cursor,
-    });
-    cursor = result.next_cursor;
-  } while (cursor);
+// Admin API: one call. Deletes a batch of the user's files, and returns a cursor for the
+// next call while there are more.
+export const deleteUserAssets = async (userId: string, cursor?: string) => {
+  const result = await cloudinary.api.delete_resources_by_prefix(`${userFolder(userId)}/`, {
+    type: DELIVERY_TYPE,
+    invalidate: true,
+    next_cursor: cursor,
+  });
+  return result.next_cursor as string | undefined;
 };
 
 // Admin API. The account's usage over the last 30 days, both environments together.

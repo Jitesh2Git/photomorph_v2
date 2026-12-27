@@ -1,9 +1,11 @@
 import "server-only";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
+import { APIError } from "better-auth/api";
 import { betterAuth } from "better-auth/minimal";
 import { nextCookies } from "better-auth/next-js";
 import { username } from "better-auth/plugins/username";
 import type { MongoClient } from "mongodb";
+import { deleteUserData } from "@/lib/account-cleanup";
 import { getClient } from "@/lib/db";
 import { env } from "@/lib/env";
 
@@ -22,7 +24,19 @@ const createAuth = (client: MongoClient) =>
     },
     user: {
       // The profile page's "Delete account" (asks for the password).
-      deleteUser: { enabled: true },
+      deleteUser: {
+        enabled: true,
+        // Runs after the password check. If it throws, the account isn't deleted.
+        beforeDelete: async (user) => {
+          try {
+            await deleteUserData(user.id);
+          } catch {
+            // Not the original error: Cloudinary's can hold the API secret.
+            console.error("Account clean-up failed; the account was kept");
+            throw new APIError("SERVICE_UNAVAILABLE", { code: "ACCOUNT_CLEANUP_FAILED" });
+          }
+        },
+      },
     },
     // Limits requests per IP and path, counted in MongoDB (rate_limits) so every
     // server instance shares the count. Better Auth only turns it on in
