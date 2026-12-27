@@ -36,3 +36,15 @@ describe("CLOUDINARY_ROOT", () => {
     await expect(load("local", "production")).rejects.toThrow("CLOUDINARY_ROOT");
   });
 });
+
+describe("CLOUDINARY_URL", () => {
+  it("is refused with real keys, and on Vercel", async () => {
+    vi.stubEnv("CLOUDINARY_URL", "cloudinary://0:x@e2e?upload_prefix=http://127.0.0.1:3101");
+    await expect(load("local")).rejects.toThrow("CLOUDINARY_URL");
+    vi.resetModules();
+    vi.stubEnv("CLOUDINARY_CLOUD_NAME", "e2e");
+    await expect(load("prod", "production")).rejects.toThrow("CLOUDINARY_URL");
+    vi.resetModules();
+    expect((await load("local")).CLOUDINARY_CLOUD_NAME).toBe("e2e");
+  });
+});

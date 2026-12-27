@@ -164,7 +164,10 @@ Plan: `docs/plans/phase-2.md` (reviewed 2026-12-13; decision 0008: one Cloudinar
   - Note: changed from the plan: each picture gets a new name (`avatar-<uuid>`) and the old file is deleted, instead of overwriting `avatar`. A signed form lasts an hour, so overwriting would let someone swap in a file after the check.
   - Gotcha: Better Auth accepts any `image` address at sign-up and in `update-user`. A `before` hook in `lib/auth.ts` refuses it; only `lib/avatars.ts` sets the picture, through Better Auth's internal adapter.
 - 11. **Account clean-up:** moved to step 4b
-- [ ] 12. **Library e2e**
+- [x] 12. **Library e2e**
+  - Note: `e2e/cloudinary-stub.ts` stands in for Cloudinary, in memory: it checks upload signatures and API keys like the real one. `e2e/cloudinary.spec.ts` uses it for whole journeys: upload, a disguised file, import, delete, bulk delete, picture, account deletion, and a user who sends another user's image id (always refused).
+  - Note: the app has no test code for it. Cloudinary's own library reads `CLOUDINARY_URL` and sends its calls there; `lib/env.ts` refuses that setting (and `CLOUDINARY_API_PROXY`) unless the cloud name is the tests' fake one, because it would also send the real secret there.
+  - Gotcha: pressing Escape while a confirmation is still closing doesn't reach the dialog behind it. Wait until it's hidden, then use "Close".
 - [ ] 13. **Phase review:** tag `v0.2.0`
 
 ## Phase 3: Editor, transforms and versions

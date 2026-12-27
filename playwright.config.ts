@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { E2E_BASE_URL, E2E_MONGODB_URI, E2E_PORT } from "./e2e/test-env";
+import { E2E_BASE_URL, E2E_MONGODB_URI, E2E_PORT, STUB_KEYS, STUB_PORT } from "./e2e/test-env";
 
 const isCI = Boolean(process.env.CI);
 
@@ -27,9 +27,12 @@ export default defineConfig({
       MONGODB_URI: E2E_MONGODB_URI,
       BETTER_AUTH_URL: E2E_BASE_URL,
       // Fake keys, so a test can never reach the real account or spend its credits.
-      CLOUDINARY_CLOUD_NAME: "e2e",
-      CLOUDINARY_API_KEY: "0",
-      CLOUDINARY_API_SECRET: "e2e-fake-secret",
+      CLOUDINARY_CLOUD_NAME: STUB_KEYS.cloudName,
+      CLOUDINARY_API_KEY: STUB_KEYS.apiKey,
+      CLOUDINARY_API_SECRET: STUB_KEYS.apiSecret,
+      // Cloudinary's library sends its calls here instead (lib/env.ts allows it only with
+      // these fake keys). Only e2e/cloudinary.spec.ts runs something at this address.
+      CLOUDINARY_URL: `cloudinary://${STUB_KEYS.apiKey}:${STUB_KEYS.apiSecret}@${STUB_KEYS.cloudName}?upload_prefix=http://127.0.0.1:${STUB_PORT}`,
       CLOUDINARY_ROOT: "local",
     },
   },
