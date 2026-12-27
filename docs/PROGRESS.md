@@ -134,7 +134,11 @@ Plan: `docs/plans/phase-2.md` (reviewed 2026-12-13; decision 0008: one Cloudinar
   - Note: `deleteUserData()` (`lib/account-cleanup.ts`) runs in Better Auth's `user.deleteUser.beforeDelete`, after the password check. Cloudinary goes first, by folder, so uploads that were never completed are deleted too. If anything fails, the account is kept, the user sees why (`ACCOUNT_CLEANUP_FAILED`), and deleting again finishes the job.
   - Note: tested with real images and two users on a throwaway MongoDB: a wrong password or a failing Cloudinary deletes nothing; a real deletion leaves no files or records of that user, and the other user keeps everything.
   - Note: left for later: a signed form lasts an hour, so an upload already started when the account is deleted can still leave a file. Cloudinary also keeps the user's empty folder.
-- [ ] 5. **Upload UI:** `/library`, drag and drop, picker, paste, progress
+- [x] 5. **Upload UI:** `/library`, drag and drop, picker, paste, progress
+  - Note: the queue (`components/library/use-uploads.ts`) is apart from its looks (`uploader.tsx`, `upload-list.tsx`): 3 files at a time, each signed, sent with `lib/post-file.ts` (XMLHttpRequest, for progress) and checked. Until step 7 adds the grid, the page only shows how many images there are.
+  - Note: a retry after the file reached Cloudinary only repeats the check, so a file is never sent twice. Closing the tab during uploads asks first.
+  - Note: tried in Chromium with real uploads: picker (PNG, HEIC, JPG), drop, paste, a refused GIF, a lost connection and its retry; deleting the account then removed every file. E2E answers the browser's Cloudinary request itself, so it covers failures only; successful uploads need the server stub planned for step 12.
+  - Gotcha: Next.js runs a browser's server actions one at a time, so signing and checking queue up; only the file transfers run in parallel.
 - [ ] 6. **URL import**
 - [ ] 7. **Library grid:** thumbnails, pagination, details, filters
 - [ ] 8. **Organise:** albums, tags, favourites

@@ -1,5 +1,6 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { getUserId } from "@/lib/session";
 import { finishUpload, startUpload } from "@/lib/uploads";
 import {
@@ -30,5 +31,7 @@ export const completeUpload = async (input: { publicId: string; fileName: string
 
   const parsed = completeUploadSchema.safeParse(input);
   if (!parsed.success) return { ok: false as const, message: "Upload not found." };
-  return finishUpload(userId, parsed.data.publicId, parsed.data.fileName);
+  const result = await finishUpload(userId, parsed.data.publicId, parsed.data.fileName);
+  if (result.ok) refresh(); // The library page shows the new image.
+  return result;
 };
