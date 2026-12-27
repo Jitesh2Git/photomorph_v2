@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { MongoClient } from "mongodb";
+import { setCloudinaryUsage } from "./app-state";
 import { E2E_MONGODB_URI } from "./test-env";
 
 // Every run starts from an empty photomorph_test: drop it, then apply the
@@ -20,6 +21,7 @@ const globalSetup = async () => {
     stdio: "inherit",
     env: { ...process.env, MONGODB_URI: E2E_MONGODB_URI },
   });
+  await setCloudinaryUsage(0);
 };
 
 export default globalSetup;

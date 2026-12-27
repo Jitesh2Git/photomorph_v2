@@ -88,8 +88,8 @@ A signed-in user has a private image library: upload images (drag and drop, file
   Indexes: `{ ownerId: 1, createdAt: -1, _id: -1 }` for the grid, the same with `tags`, `albumIds` or `favourite` after `ownerId` for each filter, and a unique `publicId`. Validator in `004-images`.
 - **`albums`:** `ownerId`, `name` (1–50 characters, unique per owner, ignoring case), `createdAt`. Validator and index in `005-albums`.
 - **`app_state`:**
-  - `{ _id: "cloudinary_usage", usedPercent, checkedAt }`;
-  - `{ _id: "atlas_storage", usedBytes, checkedAt }`;
+  - `{ _id: "cloudinary_usage", value, checkedAt, nextCheckAt }`, `value` in percent;
+  - `{ _id: "atlas_storage", value, checkedAt, nextCheckAt }`, `value` in bytes;
   - `{ _id: "admin_api", windowStart, calls }`.
 
   Setup step `006-app-state`.
@@ -143,7 +143,7 @@ A signed-in user has a private image library: upload images (drag and drop, file
 - **Cloudinary:** `getUsage()` at most once every 10 minutes, cached in `app_state`. At **80 %** or more, uploads and URL import stop for everyone, and a banner shows in the layout. The Free plan returns `credits.used_percent` (checked in step 1); the figure can lag by about a day.
 - **Atlas:** `dbStats` at most once every 10 minutes. Near 450 MB, new images stop.
 - **Admin API:** the hourly counter above.
-- **Forced in tests:** an env setting (for example `HARD_STOP_TEST_PERCENT`, allowed only outside production) makes the checks act as if over the limit, so e2e can test the banner and the refusal.
+- **Forced in tests:** e2e writes the reading into `photomorph_test`, so the app has no test switch.
 
 ### Tests
 

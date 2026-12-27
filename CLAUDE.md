@@ -56,7 +56,7 @@ Project skills for this loop (`.claude/skills/`, excluded from Biome so it can't
 - **Secrets:** never commit `.env*` files. Only `.env.example` with placeholder values is committed.
 - **Environments:** exactly two, local (Docker MongoDB on the Mac) and prod (Vercel + Atlas M0, set up in Phase 1 step 13). They never share data or secrets. Tests use `photomorph_test`. Cloudinary (from Phase 2) is the exception: one free account for both, root folders `local/` and `prod/` (`CLOUDINARY_ROOT`), a key pair per environment, shared credits, so keep local testing light (decision 0008). The production Atlas URI lives only in the GitHub secret `PROD_MONGODB_URI` and Vercel's env vars, never in a local file; production setup steps run from CI after each merge (`db-setup-prod`).
 - **Cloudinary:** only through `lib/cloudinary.ts` (server only). Images are `authenticated` (decision 0009): build every URL with `imageUrl`, which signs it. The user id passed in comes from the session. CI and e2e use fake keys.
-- **Free limits:** every free limit (Cloudinary, Atlas, Vercel) has a hard stop in the app before it's reached (LOCKED.md).
+- **Free limits:** every free limit (Cloudinary, Atlas, Vercel) has a hard stop in the app before it's reached (LOCKED.md). Anything that uploads, imports or runs AI calls `getHardStop()` first, and every Cloudinary Admin API call takes one from the hourly budget with `takeAdminCall()` (both in `lib/hard-stops.ts`).
 - **Bugs and ideas:** tracked as GitHub Issues. Progress is tracked in `docs/PROGRESS.md`.
 
 ## Commands

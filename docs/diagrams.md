@@ -195,8 +195,9 @@ classDiagram
   }
   class app_state {
     string _id cloudinary_usage
-    number usedPercent
+    number value
     Date checkedAt
+    Date nextCheckAt
   }
   class rate_limits {
     string key unique ip_and_path
@@ -331,7 +332,7 @@ flowchart LR
     c3["Per user<br/>credits, rate limits in MongoDB"]
   end
   c1 -- "80% or more" --> stop1["Stop uploads, URL import, AI<br/>banner for everyone"]
-  c2 -- "near 512 MB" --> stop2["Stop new images"]
+  c2 -- "450 MB of 512 MB" --> stop2["Stop new images"]
   c3 -- "too low / too fast" --> stop3["Refuse with a clear message"]
 ```
 
