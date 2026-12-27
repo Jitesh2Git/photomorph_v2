@@ -2,9 +2,9 @@ import "server-only";
 import { Types, type UpdateQuery } from "mongoose";
 import { deleteAsset, deleteAssets, imageUrl, previewUrl } from "@/lib/cloudinary";
 import { getClient } from "@/lib/db";
-import { ADMIN_CALLS_FOR_UPKEEP, getHardStop, takeAdminCall } from "@/lib/hard-stops";
+import { checkDownloadsOpen, takeDownload } from "@/lib/downloads";
+import { ADMIN_CALLS_FOR_UPKEEP, takeAdminCall } from "@/lib/hard-stops";
 import { MAX_DELETE } from "@/lib/image-limits";
-import { takeFromLimit } from "@/lib/rate-limits";
 import { describeEdit } from "@/lib/transforms/describe";
 import type { LibraryQuery } from "@/lib/validation/library";
 import { currentVersionOf, filesOf, findVersion, isTransparent } from "@/lib/versions";
@@ -234,27 +234,16 @@ export const deleteImages = async (userId: string, ids: string[]) => {
 // The signed addresses of up to MAX_ZIP originals. Downloads use up the same Cloudinary
 // quota as uploads, so they have a hard stop and daily limits too.
 export const getOriginals = async (userId: string, ids: string[]) => {
-  const refuse = (message: string) => ({ ok: false as const, message });
   await getClient();
-  const stop = await getHardStop();
-  // A full database is no reason to stop a download.
-  if (stop === "cloudinary") {
-    return refuse("Downloads are paused: the app has used most of its free image quota.");
-  }
-  if (stop === "unknown")
-    return refuse("Downloads are unavailable right now. Try again in a minute.");
+  const paused = await checkDownloadsOpen();
+  if (paused) return paused;
 
   const images = await ImageModel.find({ _id: { $in: ids }, ownerId: userId }).lean();
-  if (images.length === 0) return refuse("Images not found.");
+  if (images.length === 0) return { ok: false as const, message: "Images not found." };
 
   const bytes = images.reduce((sum, image) => sum + image.bytes, 0);
-  const megabytes = Math.ceil(bytes / (1024 * 1024));
-  if (!(await takeFromLimit(userId, "zip-mb-day", megabytes))) {
-    return refuse("That's more than you can still download today. Try again tomorrow.");
-  }
-  if (!(await takeFromLimit("app", "zip-mb-day-everyone", megabytes))) {
-    return refuse("The app has reached today's download limit. Try again tomorrow.");
-  }
+  const refusal = await takeDownload(userId, bytes);
+  if (refusal) return refusal;
   return {
     ok: true as const,
     files: images.map(({ title, format, publicId, createdAt }) => ({

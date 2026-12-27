@@ -44,15 +44,14 @@ export const addVersion = async (userId: string, imageId: string, version: NewVe
   }
 };
 
-// May this user save a basic edit now? Returns why not, or null. Counts towards the limits.
-const checkMayEdit = async (userId: string) => {
-  const stop = await getHardStop();
-  if (stop) return refuse(HARD_STOP_MESSAGES[stop]);
+// Counts a basic edit or an export towards the daily limits. Returns why it can't be made,
+// or null.
+export const takeEdit = async (userId: string) => {
   if (!(await takeFromLimit(userId, "edit-day"))) {
-    return refuse("You've reached today's limit for edits. Try again tomorrow.");
+    return refuse("You've reached today's limit for edits and exports. Try again tomorrow.");
   }
   if (!(await takeFromLimit("app", "edit-day-everyone"))) {
-    return refuse("The app has reached today's limit for edits. Try again tomorrow.");
+    return refuse("The app has reached today's limit for edits and exports. Try again tomorrow.");
   }
   return null;
 };
@@ -75,7 +74,9 @@ export const applyBasicEdit = async (
   const built = buildBasicEdit(edit, source);
   if ("message" in built) return refuse(built.message);
 
-  const refusal = await checkMayEdit(userId);
+  const stop = await getHardStop();
+  if (stop) return refuse(HARD_STOP_MESSAGES[stop]);
+  const refusal = await takeEdit(userId);
   if (refusal) return refusal;
 
   const transformation = [source.transformation, built.transformation].filter(Boolean).join("/");

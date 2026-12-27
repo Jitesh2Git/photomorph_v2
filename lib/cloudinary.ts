@@ -119,6 +119,29 @@ export const makePreview = async (publicId: string, edits: string) => {
   return eager?.length === 1 && eager[0].status !== "failed";
 };
 
+// Makes a file of an image to download, with these edits on it. Its size and signed address,
+// or null if Cloudinary can't make it.
+export const makeExport = async (publicId: string, edits: string, format: string) => {
+  const transformation = { raw_transformation: edits };
+  const { eager } = await cloudinary.uploader
+    // A large PNG takes a while.
+    .explicit(publicId, { type: DELIVERY_TYPE, eager: [transformation], timeout: 60_000 })
+    // Not the original error: Cloudinary's can hold the API secret.
+    .catch(() => ({ eager: [] }));
+  const made = eager?.[0];
+  if (!made?.bytes) return null;
+  // With the format as its ending, like the file made above.
+  const url = cloudinary.url(publicId, {
+    ...{ type: DELIVERY_TYPE, sign_url: true, urlAnalytics: false, format, transformation },
+  });
+  return {
+    url,
+    width: made.width as number,
+    height: made.height as number,
+    bytes: made.bytes as number,
+  };
+};
+
 // Makes a new file from one version of an image, with an AI edit on it, in one paid call.
 // Slow edits answer { status: "pending" }: the file comes later.
 export const makeAiFile = (

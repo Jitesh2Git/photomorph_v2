@@ -242,7 +242,12 @@ Plan: `docs/plans/phase-3.md` (reviewed 2026-12-27).
   - Note: tried on a real photo on 2026-12-27 (remove, twice): the dog went completely; asked for "orange ball", the AI removed the yellow-green one. Fill, recolor and both replaces haven't run in the app yet.
   - Gotcha: AI edits seemed to change nothing on a dev server started before step 2. Hot reload kept the old Mongoose model, which silently dropped the new fields (file, size, parent), so the editor showed the original. The models now replace the old one (`overwriteModels`). `deleteModel` would be wrong: it also drops the collection's connection.
   - Gotcha: remove and recolor answer with the unchanged photo when they don't find the object, so the panel says so beforehand. Object replace refuses, and says which word wasn't found.
-- [ ] 8. **Export:** format, quality, size
+- [x] 8. **Export:** format, quality, size
+  - Note: tested in the app with real Cloudinary on 2026-12-27: a sideways phone photo, as it was and turned, as JPG, PNG and a smaller WebP. About a second each, upright, with the right sizes. See-through parts turn white in a JPG by themselves.
+  - Note: an export counts as an edit (100 a day), and its size counts as a download (500 MB a day, shared with ZIPs; the checks for both are in `lib/downloads.ts`). The size is only known once the file is made, so an export over the limit is made but its address isn't given out.
+  - Note: exports can make a version smaller, not larger (that's what Resize is for). PNG has no quality setting: with one, Cloudinary would reduce its colours.
+  - Note: exported files stay on Cloudinary with the image and use storage until the image is deleted.
+  - Note: usage went up by exactly 100 for two real "remove" edits, as documented.
 - [ ] 9. **Editor e2e**
 - [ ] 10. **Phase review:** tag `v0.3.0`
   - Before the `v0.3.0` tag: try fill, recolor, object replace and background replace on a real photo (450 transformations, so over two days or with the local count cleared), and see whether background replace uses the add-on.

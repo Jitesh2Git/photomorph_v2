@@ -5,21 +5,13 @@ import { deleteImagesAction, getOriginalsAction } from "@/app/library/actions";
 import ConfirmDelete from "@/components/library/confirm-delete";
 import { Button } from "@/components/ui/button";
 import { MAX_ZIP } from "@/lib/image-limits";
+import { saveFile } from "@/lib/save-file";
 import { makeZip } from "@/lib/zip";
 
 type Props = {
   ids: string[];
   onSelectAll: () => void;
   onDone: () => void;
-};
-
-const save = (blob: Blob) => {
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = "photomorph.zip";
-  link.click();
-  // Later, because the browser may still be reading it.
-  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 };
 
 // Shown in select mode, for the images ticked on this page.
@@ -36,9 +28,8 @@ const SelectionBar = ({ ids, onSelectAll, onDone }: Props) => {
       const result = await getOriginalsAction(ids);
       if (result.ok) {
         const total = result.files.length;
-        save(
-          await makeZip(result.files, (done) => setProgress(`Downloading ${done} of ${total}…`)),
-        );
+        const onFetched = (done: number) => setProgress(`Downloading ${done} of ${total}…`);
+        saveFile(await makeZip(result.files, onFetched), "photomorph.zip");
       } else {
         setMessage(result.message);
       }
