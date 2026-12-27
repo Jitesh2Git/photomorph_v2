@@ -1,9 +1,10 @@
 import "server-only";
-import { Types } from "mongoose";
+import { Types, type UpdateQuery } from "mongoose";
 import { deleteAsset, imageUrl } from "@/lib/cloudinary";
 import { getClient } from "@/lib/db";
 import type { LibraryQuery } from "@/lib/validation/library";
-import { ImageModel } from "@/models/image";
+import { AlbumModel } from "@/models/album";
+import { type ImageFields, ImageModel } from "@/models/image";
 
 export const PAGE_SIZE = 40;
 
@@ -60,6 +61,9 @@ export const getLibraryPage = async (userId: string, query: LibraryQuery) => {
       height: image.height,
       bytes: image.bytes,
       createdAt: image.createdAt.toISOString(),
+      tags: image.tags,
+      albumIds: image.albumIds.map(String),
+      favourite: image.favourite,
       // Signed on the server; f_auto also turns HEIC into something every browser shows.
       thumbnailUrl: imageUrl(image.publicId, {
         width: 400,
@@ -81,15 +85,42 @@ export const getLibraryPage = async (userId: string, query: LibraryQuery) => {
 
 export type LibraryImage = Awaited<ReturnType<typeof getLibraryPage>>["images"][number];
 
-// Someone else's image gets the same answer as one that doesn't exist.
-export const renameImage = async (userId: string, id: string, title: string) => {
+// Every tag the user has used, for the filters.
+export const listTags = async (userId: string): Promise<string[]> => {
   await getClient();
-  const { matchedCount } = await ImageModel.updateOne(
-    { _id: id, ownerId: userId },
-    { title },
-    { runValidators: true },
-  );
+  const tags = await ImageModel.distinct("tags", { ownerId: userId });
+  return tags.sort((a, b) => a.localeCompare(b));
+};
+
+// Someone else's image gets the same answer as one that doesn't exist.
+const updateImage = async (userId: string, id: string, changes: UpdateQuery<ImageFields>) => {
+  await getClient();
+  const { matchedCount } = await ImageModel.updateOne({ _id: id, ownerId: userId }, changes, {
+    runValidators: true,
+  });
   return matchedCount === 1 ? { ok: true as const } : NOT_FOUND;
+};
+
+export const renameImage = (userId: string, id: string, title: string) =>
+  updateImage(userId, id, { $set: { title } });
+
+export const setFavourite = (userId: string, id: string, favourite: boolean) =>
+  updateImage(userId, id, { $set: { favourite } });
+
+export const setTags = (userId: string, id: string, tags: string[]) =>
+  updateImage(userId, id, { $set: { tags } });
+
+export const setInAlbum = async (userId: string, id: string, albumId: string, inAlbum: boolean) => {
+  await getClient();
+  // The album has to be the user's own too, not only the image.
+  if (!(await AlbumModel.exists({ _id: albumId, ownerId: userId }))) {
+    return { ok: false as const, message: "Album not found." };
+  }
+  return updateImage(
+    userId,
+    id,
+    inAlbum ? { $addToSet: { albumIds: albumId } } : { $pull: { albumIds: albumId } },
+  );
 };
 
 // The file goes first: if Cloudinary fails, the image stays and can be deleted again.

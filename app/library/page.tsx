@@ -4,10 +4,12 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import ImageGrid from "@/components/library/image-grid";
 import ImportForm from "@/components/library/import-form";
+import LibraryFilters from "@/components/library/library-filters";
 import SortLinks from "@/components/library/sort-links";
 import Uploader from "@/components/library/uploader";
 import { Button } from "@/components/ui/button";
-import { getLibraryPage } from "@/lib/images";
+import { listAlbums } from "@/lib/albums";
+import { getLibraryPage, listTags } from "@/lib/images";
 import { getUserId } from "@/lib/session";
 import { libraryHref, libraryQuerySchema } from "@/lib/validation/library";
 
@@ -21,7 +23,11 @@ const LibraryContent = async ({ searchParams }: { searchParams: SearchParams }) 
   if (!userId) redirect("/sign-in");
 
   const query = libraryQuerySchema.parse(await searchParams);
-  const { images, total, nextAfter } = await getLibraryPage(userId, query);
+  const [{ images, total, nextAfter }, albums, tags] = await Promise.all([
+    getLibraryPage(userId, query),
+    listAlbums(userId),
+    listTags(userId),
+  ]);
   const filtered = Boolean(query.album || query.tag || query.fav);
 
   return (
@@ -29,6 +35,7 @@ const LibraryContent = async ({ searchParams }: { searchParams: SearchParams }) 
       <Uploader />
       <ImportForm />
       <section aria-label="Your images" className="flex flex-col gap-4">
+        <LibraryFilters query={query} albums={albums} tags={tags} />
         <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
           <p className="text-muted-foreground">
             {total === 0
@@ -46,7 +53,7 @@ const LibraryContent = async ({ searchParams }: { searchParams: SearchParams }) 
             {total > 1 && <SortLinks query={query} />}
           </div>
         </div>
-        <ImageGrid images={images} />
+        <ImageGrid images={images} albums={albums} />
         {(query.after || nextAfter) && (
           <nav aria-label="Pages" className="flex justify-between">
             {query.after ? (

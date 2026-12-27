@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { deleteImageAction } from "@/app/library/actions";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -14,36 +13,44 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 
-const DeleteImage = ({ id }: { id: string }) => {
+type Props = {
+  label: string;
+  size?: "default" | "sm";
+  heading: string;
+  description: string;
+  failure: string;
+  onDelete: () => Promise<{ ok: true } | { ok: false; message: string }>;
+};
+
+// A delete button that asks first. When it works, the page refreshes without the deleted
+// thing, which takes this button (and its question) with it.
+const ConfirmDelete = ({ label, size, heading, description, failure, onDelete }: Props) => {
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, startDelete] = useTransition();
 
-  // When it works, the page refreshes without the image and its details close.
-  const onDelete = () =>
+  const onConfirm = () =>
     startDelete(async () => {
       setMessage("");
       try {
-        const result = await deleteImageAction({ id });
+        const result = await onDelete();
         if (!result.ok) setMessage(result.message);
       } catch {
-        setMessage("The image couldn't be deleted. Try again.");
+        setMessage(failure);
       }
     });
 
   return (
     <AlertDialog open={open} onOpenChange={(next) => !busy && setOpen(next)}>
       <AlertDialogTrigger asChild>
-        <Button variant="destructive" className="justify-self-start">
-          Delete image
+        <Button variant="destructive" size={size} className="justify-self-start">
+          {label}
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete this image?</AlertDialogTitle>
-          <AlertDialogDescription>
-            The image and its versions are deleted for good.
-          </AlertDialogDescription>
+          <AlertDialogTitle>{heading}</AlertDialogTitle>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         {message && (
           <p role="alert" className="text-sm text-destructive">
@@ -52,7 +59,7 @@ const DeleteImage = ({ id }: { id: string }) => {
         )}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
-          <Button variant="destructive" disabled={busy} onClick={onDelete}>
+          <Button variant="destructive" disabled={busy} onClick={onConfirm}>
             {busy ? "Deleting…" : "Delete"}
           </Button>
         </AlertDialogFooter>
@@ -61,4 +68,4 @@ const DeleteImage = ({ id }: { id: string }) => {
   );
 };
 
-export default DeleteImage;
+export default ConfirmDelete;

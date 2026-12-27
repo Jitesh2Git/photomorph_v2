@@ -42,7 +42,7 @@ const RenameForm = ({ id, title }: { id: string; title: string }) => {
                 aria-invalid={fieldState.invalid}
               />
               <Button type="submit" variant="outline" disabled={busy || !form.formState.isDirty}>
-                {busy ? "Saving…" : "Save"}
+                {busy ? "Saving…" : "Save title"}
               </Button>
             </div>
             {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
