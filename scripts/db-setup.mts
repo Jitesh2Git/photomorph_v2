@@ -12,6 +12,7 @@ import { step as albums } from "./db-setup/005-albums.mts";
 import { step as appState } from "./db-setup/006-app-state.mts";
 import { step as userRateLimits } from "./db-setup/007-user-rate-limits.mts";
 import { step as imageVersions } from "./db-setup/008-image-versions.mts";
+import { step as credits } from "./db-setup/009-credits.mts";
 import type { SetupStep } from "./db-setup/lib.mts";
 
 const steps: SetupStep[] = [
@@ -23,6 +24,7 @@ const steps: SetupStep[] = [
   appState,
   userRateLimits,
   imageVersions,
+  credits,
 ];
 
 // The shell's MONGODB_URI wins over .env.local (loadEnvFile doesn't override).

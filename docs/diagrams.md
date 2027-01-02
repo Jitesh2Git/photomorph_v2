@@ -196,9 +196,12 @@ classDiagram
     ObjectId userId
     int delta
     string reason signup_purchase_transform_admin
-    string stripeSessionId unique sparse
-    ObjectId imageId
     int balanceAfter
+    ObjectId imageId for transform
+    int n version for transform
+    string op for transform
+    string stripeSessionId unique for purchase
+    string packId for purchase
     Date createdAt
   }
   class app_state {
