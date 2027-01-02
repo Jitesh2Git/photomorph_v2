@@ -273,7 +273,11 @@ Plan: `docs/plans/phase-4.md` (reviewed 2027-01-02).
   - Note: nothing uses it yet. Before merging step 2, check that "Production database setup" is green for this merge: Vercel can be live before CI has changed the database.
   - Note: the database itself refuses a balance below zero, free credits twice, the same payment twice, and a live Stripe payment (`cs_live_…`). Each reason must have its own fields, e.g. an edit its image and version.
   - Note: checked on a throwaway MongoDB, with a user from before this step: they can still be changed, and can be given credits.
-- [ ] 2. **Credits:** `lib/credits.ts`, free credits for new and existing users, balance in the account menu, account deletion
+- [x] 2. **Credits:** `lib/credits.ts`, free credits for new and existing users, balance in the account menu, account deletion
+  - Note: `lib/credits.ts` is the only file that changes credits. A new user gets the 15 at sign-up; an older user, or one whose sign-up couldn't give them, the first time their balance is read, which the header does on every page.
+  - Note: `charge` and `addPurchase` come with the steps that use them (3 and 5). The balance in the menu becomes a link in step 4, when `/credits` exists.
+  - Note: Better Auth doesn't know about `credits`: sending it with a sign-up or a profile update does nothing, and it isn't in the session (tested).
+  - Note: the delete dialog says how many credits are lost. The history is deleted before the account, and once more after it, for a change in between.
 - [ ] 3. **Charging:** AI edits cost credits, in one transaction with the version; balance and prices in the editor
 - [ ] 4. **Credit history:** the `/credits` page
 - [ ] 5. **Stripe webhook:** sandboxes and keys (user), settings, packs, signed webhook, e2e stand-in

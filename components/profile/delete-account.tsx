@@ -19,9 +19,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { authClient } from "@/lib/auth-client";
 import { authErrorMessage } from "@/lib/auth-errors";
+import { creditsText } from "@/lib/credits-text";
 import { type DeleteAccountValues, deleteAccountSchema } from "@/lib/validation/profile";
 
-const DeleteAccount = () => {
+const DeleteAccount = ({ credits }: { credits: number }) => {
   const [open, setOpen] = useState(false);
   const [redirecting, setRedirecting] = useState(false);
   const form = useForm<DeleteAccountValues>({
@@ -66,8 +67,9 @@ const DeleteAccount = () => {
               <AlertDialogHeader>
                 <AlertDialogTitle>Delete your account?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  Your account, images and albums are deleted for good. Enter your password to
-                  confirm.
+                  Your account, images and albums are deleted for good.
+                  {credits > 0 && ` You also lose your ${creditsText(credits)}.`} Enter your
+                  password to confirm.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <FieldGroup className="my-4">

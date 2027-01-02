@@ -14,10 +14,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import UserAvatar from "@/components/user-avatar";
 import { authClient } from "@/lib/auth-client";
+import { creditsText } from "@/lib/credits-text";
 
-type Props = { name: string; email: string; avatarUrl: string | null };
+type Props = { name: string; email: string; avatarUrl: string | null; credits: number | null };
 
-const UserMenuDropdown = ({ name, email, avatarUrl }: Props) => {
+const UserMenuDropdown = ({ name, email, avatarUrl, credits }: Props) => {
   const [signingOut, setSigningOut] = useState(false);
 
   const signOut = async () => {
@@ -38,6 +39,7 @@ const UserMenuDropdown = ({ name, email, avatarUrl }: Props) => {
         <DropdownMenuLabel className="flex flex-col">
           <span className="truncate font-medium text-foreground">{name}</span>
           <span className="truncate font-normal">{email}</span>
+          {credits !== null && <span className="font-normal">{creditsText(credits)}</span>}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
