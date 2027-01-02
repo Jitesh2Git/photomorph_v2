@@ -256,11 +256,27 @@ Plan: `docs/plans/phase-3.md` (reviewed 2026-12-27).
   - Note: the last four AI edits ran in the app on a real photo on 2026-12-27, each from the original: fill to 1:1 (5 s), recolor (7 s), object replace (21 s), background replace (12 s). All four look right. Recolor also colours a flower's yellow centre, and background replace invented a second bee.
   - Note: usage read again on 2027-01-02. All of 2026-12-27 settled at 2,043 transformations, fewer than the 3,266 shown that evening, and nothing was used after it. Per type (`transformations.breakdown` in `usage()`) it adds up exactly with the documented costs of the generative edits.
   - Note: background removal costs only the add-on quota (7 of 15), no transformations. Background replace costs its 230 and doesn't use the add-on, so it no longer counts towards the limits for removals. A refused object replace isn't charged; a remove that finds nothing is.
+  - Note: the user tried the editor on the live site on 2027-01-02 and it worked. `v0.3.0` is tagged on `d589e3f`.
   - Gotcha: the usage figure of the same day can be far too high, not only late. Compare costs a few days later.
 
 ## Phase 4: Credits and Stripe
 
-Rough scope: credits field and `credit_ledger`, 15 free credits at sign-up, charge only on success, Stripe test packs and webhook, credit history page.
+Plan: `docs/plans/phase-4.md` (reviewed 2027-01-02).
+
+**Done when:** every user gets 15 credits once; AI edits cost credits only when they succeed, and the balance never goes below zero; a pack bought with a test card adds its credits once, locally and on production; live Stripe keys and unsigned webhook calls are refused; `/credits` shows the balance, packs and history; deleting an account removes its history; CI green; tag `v0.4.0`.
+
+- [x] 0. **Plan:** `docs/plans/phase-4.md` reviewed, open questions answered
+  - Note: existing users get the 15 free credits too; only the webhook adds bought credits; the daily AI limits stay the same for buyers.
+  - Note: tried on a throwaway MongoDB with many requests at once: free credits and a payment are added once, and the balance never goes below zero.
+  - Gotcha: Better Auth's `user.create.after` hook runs after the sign-up is saved, and an error in it reaches the visitor. Log it, don't throw.
+- [ ] 1. **Credit ledger:** setup step `009`, `credit_ledger` model; decision 0011
+- [ ] 2. **Credits:** `lib/credits.ts`, free credits for new and existing users, balance in the account menu, account deletion
+- [ ] 3. **Charging:** AI edits cost credits, in one transaction with the version; balance and prices in the editor
+- [ ] 4. **Credit history:** the `/credits` page
+- [ ] 5. **Stripe webhook:** sandboxes and keys (user), settings, packs, signed webhook, e2e stand-in
+- [ ] 6. **Stripe checkout:** buying a pack, coming back from Stripe
+- [ ] 7. **Credits e2e**
+- [ ] 8. **Phase review:** tag `v0.4.0`
 
 ## Phase 5: Sharing and community
 
