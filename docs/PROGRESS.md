@@ -269,7 +269,10 @@ Plan: `docs/plans/phase-4.md` (reviewed 2027-01-02).
   - Note: existing users get the 15 free credits too; only the webhook adds bought credits; the daily AI limits stay the same for buyers.
   - Note: tried on a throwaway MongoDB with many requests at once: free credits and a payment are added once, and the balance never goes below zero.
   - Gotcha: Better Auth's `user.create.after` hook runs after the sign-up is saved, and an error in it reaches the visitor. Log it, don't throw.
-- [ ] 1. **Credit ledger:** setup step `009`, `credit_ledger` model; decision 0011
+- [x] 1. **Credit ledger:** setup step `009`, `credit_ledger` model; decision 0011
+  - Note: nothing uses it yet. Before merging step 2, check that "Production database setup" is green for this merge: Vercel can be live before CI has changed the database.
+  - Note: the database itself refuses a balance below zero, free credits twice, the same payment twice, and a live Stripe payment (`cs_live_…`). Each reason must have its own fields, e.g. an edit its image and version.
+  - Note: checked on a throwaway MongoDB, with a user from before this step: they can still be changed, and can be given credits.
 - [ ] 2. **Credits:** `lib/credits.ts`, free credits for new and existing users, balance in the account menu, account deletion
 - [ ] 3. **Charging:** AI edits cost credits, in one transaction with the version; balance and prices in the editor
 - [ ] 4. **Credit history:** the `/credits` page

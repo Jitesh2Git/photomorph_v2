@@ -44,7 +44,8 @@ Transformation costs on Cloudinary (in transformations, 1,000 = 1 credit): gener
 - **AI edits:** 300 transformations a day per user, 1,000 for everyone (their Cloudinary cost, above). Removing a background: 3 a day for everyone, and it stops at 12 of the add-on's 15 a month. Upscale takes images up to 1.5 megapixels.
 - **Basic edits and exports:** 100 a day per user, 200 for everyone. Results have up to 25 megapixels, the most Cloudinary makes on the Free plan.
 - **Versions:** 50 per image.
-- These daily limits are from decision 0010.
+- These daily limits are from decision 0010. Buying credits doesn't raise them (decision 0011).
+- **Checkout:** 10 per 10 minutes per user.
 - **Library:** delete up to 100 images at once; 50 albums per user; 20 tags per image.
 - **Batch:** one transform or recipe on up to **10 images**.
 - **Visibility:** every image is private by default.
@@ -53,7 +54,7 @@ Transformation costs on Cloudinary (in transformations, 1,000 = 1 credit): gener
 
 - **Costs** (server-side table, follow Cloudinary's cost): basic edits (crop, rotate, flip, resize, aspect presets, filters) free; fill, remove, recolor **1**; restore and background removal **2**; object replace **3**; background replace **5**; upscale **1**.
 - **Charged on the server, only when the transform succeeds.** A failed transform costs nothing. The balance is changed with an atomic conditional `$inc` (never below zero), together with its ledger entry in one transaction.
-- **15 free credits**, once, at sign-up.
+- **15 free credits**, once, at sign-up. Users from before Phase 4 get them too (decision 0011).
 - **Stripe test packs:** Starter 50 credits for $5, Pro 150 for $12, Max 500 for $35. Prices and credits live on the server only; the browser sends a pack id.
 - **`credit_ledger`** collection: one entry per change (sign-up, purchase, transform, admin). A unique `stripeSessionId` means the webhook can never add credits twice.
 - **Credit history** page for the user.

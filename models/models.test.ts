@@ -2,6 +2,7 @@ import mongoose, { Error as MongooseError, Schema, Types } from "mongoose";
 import { describe, expect, it, vi } from "vitest";
 import { MAX_IMAGE_BYTES, MAX_TAGS, MAX_VERSIONS } from "@/lib/image-limits";
 import { AlbumModel } from "@/models/album";
+import { CreditEntryModel } from "@/models/credit-entry";
 import { ImageModel } from "@/models/image";
 
 vi.mock("server-only", () => ({}));
@@ -79,10 +80,35 @@ describe("AlbumModel", () => {
   });
 });
 
+describe("CreditEntryModel", () => {
+  const entry = (changes: object = {}) =>
+    new CreditEntryModel({
+      userId: ownerId,
+      delta: 15,
+      reason: "signup",
+      balanceAfter: 15,
+      ...changes,
+    });
+
+  it("accepts credits added and spent", async () => {
+    expect(await invalidFields(entry())).toEqual([]);
+    expect(await invalidFields(entry({ delta: -2, reason: "transform" }))).toEqual([]);
+  });
+
+  it("refuses an empty change, parts of a credit, a debt and unknown reasons", async () => {
+    expect(await invalidFields(entry({ delta: 0 }))).toEqual(["delta"]);
+    expect(await invalidFields(entry({ delta: 1.5 }))).toEqual(["delta"]);
+    expect(await invalidFields(entry({ balanceAfter: -1 }))).toEqual(["balanceAfter"]);
+    expect(await invalidFields(entry({ reason: "gift" }))).toEqual(["reason"]);
+    expect(await invalidFields(entry({ userId: undefined }))).toEqual(["userId"]);
+  });
+});
+
 describe("after a hot reload", () => {
   it.each([
     ["Image", "versions", () => import("@/models/image").then((m) => m.ImageModel)],
     ["Album", "name", () => import("@/models/album").then((m) => m.AlbumModel)],
+    ["CreditEntry", "delta", () => import("@/models/credit-entry").then((m) => m.CreditEntryModel)],
   ])("%s uses the new schema and the same connection", async (name, field, load) => {
     const before = mongoose.model(name).collection;
     const old = new Schema({}, { collection: before.name });
