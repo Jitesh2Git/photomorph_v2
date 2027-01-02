@@ -190,7 +190,7 @@ Plan: `docs/plans/phase-3.md` (reviewed 2026-12-27).
   - Note: `pnpm cloudinary:check --ai` (`scripts/cloudinary-ai-check.mts`) runs them all for about 1.1 credits; `--ai upscale fill` runs only those. It saves the results in a temporary folder to look at and deletes its files from Cloudinary. All eight edits work on `authenticated` images.
   - Note: background removal uses the add-on's 15 edits a month, shared by local and production. Step 6 gives it its own stop.
   - Note: the new daily limits are in LOCKED.md; the code still has the old ones until step 3.
-  - Note: to read again on 2026-12-28 with the usage figure (1,079 transformations and 4 of 15 background removals at 09:47 UTC). If it stays under about 1,300, background removal costs only the add-on quota, as it looks now; about 1,400 or more means 75 transformations each as well. Five were tried: 4 means the refused one wasn't counted.
+  - Note: what each edit really cost is in step 10, read once the usage figure had settled.
   - Gotcha: a slow edit answers `pending` without a size (an object replace did, after 30 seconds). Look the file up until it's there.
   - Gotcha: an address must end in `.webp` to reuse the preview `explicit` made; without it Cloudinary makes and counts it again.
   - Gotcha: remove with an object that isn't in the photo answers with the unchanged photo, not an error.
@@ -238,7 +238,6 @@ Plan: `docs/plans/phase-3.md` (reviewed 2026-12-27).
   - Note: the five edits are in the table in `lib/transforms/ai.ts`; one panel, `components/editor/ai-tool.tsx`, serves them all. It uses the server's own checks to show problems.
   - Note: prompts take letters of any language, digits, spaces, hyphens and apostrophes, up to 100 characters. Everything that means something in a transformation is refused, tested sign by sign.
   - Note: fill keeps the picture's size and adds to two sides, up to 25 megapixels in all. Replacing the background also works on a cut-out, and makes it a normal picture again.
-  - Note: replacing a background counts towards the background limits (3 a day, 12 a month) until the real test shows whether it uses the add-on.
   - Note: tried on a real photo on 2026-12-27 (remove, twice): the dog went completely; asked for "orange ball", the AI removed the yellow-green one. The other four are in step 10.
   - Gotcha: AI edits seemed to change nothing on a dev server started before step 2. Hot reload kept the old Mongoose model, which silently dropped the new fields (file, size, parent), so the editor showed the original. The models now replace the old one (`overwriteModels`). `deleteModel` would be wrong: it also drops the collection's connection.
   - Gotcha: remove and recolor answer with the unchanged photo when they don't find the object, so the panel says so beforehand. Object replace refuses, and says which word wasn't found.
@@ -247,15 +246,17 @@ Plan: `docs/plans/phase-3.md` (reviewed 2026-12-27).
   - Note: an export counts as an edit (100 a day), and its size counts as a download (500 MB a day, shared with ZIPs; the checks for both are in `lib/downloads.ts`). The size is only known once the file is made, so an export over the limit is made but its address isn't given out.
   - Note: exports can make a version smaller, not larger (that's what Resize is for). PNG has no quality setting: with one, Cloudinary would reduce its colours.
   - Note: exported files stay on Cloudinary with the image and use storage until the image is deleted.
-  - Note: usage went up by exactly 100 for two real "remove" edits, as documented.
 - [x] 9. **Editor e2e**
   - Note: most journeys came with their own step. Added: the whole way through (edit, go back, edit on, export, delete), exporting another user's image, and an image deleted while an AI edit runs.
   - Note: the long journey checks that the picture on the page is the version's own file. Tried with that broken on purpose, as on the old dev server in step 7: the test fails.
   - Note: `openEditor`, `imageOf` and `swapForAnothers` (sends another user's image id) are shared in `e2e/helpers.ts`.
-- [ ] 10. **Phase review:** tag `v0.3.0`
-  - Note: the review found and fixed: a user past their own AI limit could use up everyone's background edits by clicking on (the user's limit now goes first, and what's refused is given back); an export over the download limit stayed on Cloudinary (now deleted); an export over 25 megapixels only said "try again" (now it says why).
+- [x] 10. **Phase review:** tag `v0.3.0`
+  - Note: before the tag, the user tries the editor on the live site: a basic edit, an AI edit and an export.
+  - Note: the review found and fixed: a user past their own AI limit could use up everyone's background removals by clicking on (the user's limit now goes first, and what's refused is given back); an export over the download limit stayed on Cloudinary (now deleted); an export over 25 megapixels only said "try again" (now it says why).
   - Note: the last four AI edits ran in the app on a real photo on 2026-12-27, each from the original: fill to 1:1 (5 s), recolor (7 s), object replace (21 s), background replace (12 s). All four look right. Recolor also colours a flower's yellow centre, and background replace invented a second bee.
-  - Before the `v0.3.0` tag: read the usage again on 2026-12-28. Just before those four edits it was 3,158 transformations and 7 of 15 background removals, and they should add 450. More than 7 means that background replace uses the add-on.
+  - Note: usage read again on 2027-01-02. All of 2026-12-27 settled at 2,043 transformations, fewer than the 3,266 shown that evening, and nothing was used after it. Per type (`transformations.breakdown` in `usage()`) it adds up exactly with the documented costs of the generative edits.
+  - Note: background removal costs only the add-on quota (7 of 15), no transformations. Background replace costs its 230 and doesn't use the add-on, so it no longer counts towards the limits for removals. A refused object replace isn't charged; a remove that finds nothing is.
+  - Gotcha: the usage figure of the same day can be far too high, not only late. Compare costs a few days later.
 
 ## Phase 4: Credits and Stripe
 

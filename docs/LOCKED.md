@@ -34,14 +34,14 @@ Locked on 2026-12-13. To change anything here, add a decision note explaining wh
 | Vercel Hobby     | Non-commercial; fixed monthly limits (bandwidth, function invocations and duration); 4.5 MB request bodies                       | Files never pass through Vercel (browser → Cloudinary). An AI edit gets up to 100 seconds, inside the 120 the editor page allows.                            |
 | Stripe test mode | Free, no real money                                                                                                              | Live keys are never used.                                                                                                                                    |
 
-Transformation costs on Cloudinary (in transformations, 1,000 = 1 credit): generative fill, remove and recolor 50; restore 100; background removal 75; upscale 10 (under 0.25 MP) or 100; generative replace 120; generative background replace 230. An AI step is charged again in every new URL that contains it, so AI results are saved as files (decision 0010). Background removal also uses an add-on quota: 15 a month for the whole app.
+Transformation costs on Cloudinary (in transformations, 1,000 = 1 credit): generative fill, remove and recolor 50; restore 100; background removal counted as 75, though it only used the add-on quota when measured; upscale 10 (under 0.25 MP) or 100; generative replace 120; generative background replace 230. An AI step is charged again in every new URL that contains it, so AI results are saved as files (decision 0010). Background removal also uses an add-on quota: 15 a month for the whole app.
 
 ## Limits in the app
 
 - **Images:** up to **10 MB**; JPG, PNG, WebP, HEIC. Checked on the server after upload (wrong ones are deleted).
 - **Uploads and imports:** 30 per 10 minutes and 100 a day per user, 150 a day for everyone. The shared daily limits exist because Cloudinary's usage figure can be a day old.
 - **Downloads:** a ZIP has up to 20 originals; ZIPs and exports together 500 MB a day per user, 1,000 MB for everyone (downloads use Cloudinary credits too).
-- **AI edits:** 300 transformations a day per user, 1,000 for everyone (their Cloudinary cost, above). Removing or replacing a background: 3 a day for everyone, and it stops at 12 of the add-on's 15 a month. Upscale takes images up to 1.5 megapixels.
+- **AI edits:** 300 transformations a day per user, 1,000 for everyone (their Cloudinary cost, above). Removing a background: 3 a day for everyone, and it stops at 12 of the add-on's 15 a month. Upscale takes images up to 1.5 megapixels.
 - **Basic edits and exports:** 100 a day per user, 200 for everyone. Results have up to 25 megapixels, the most Cloudinary makes on the Free plan.
 - **Versions:** 50 per image.
 - These daily limits are from decision 0010.

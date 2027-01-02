@@ -167,7 +167,7 @@ test("failed and refused AI edits save nothing and leave no file", async ({ page
   // 200 of the 300 are used, although both failed: a third restore still fits, no more.
   stub.backgroundRemovals = 12;
   await run(page, "Remove background");
-  await expect(main.getByText("The app has used this month's background edits.")).toBeVisible();
+  await expect(main.getByText("The app has used this month's background removals.")).toBeVisible();
   await withDb((db) =>
     db
       .collection<{ _id: string }>("user_rate_limits")
