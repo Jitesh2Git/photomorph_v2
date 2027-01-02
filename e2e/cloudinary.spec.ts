@@ -192,9 +192,17 @@ test("deleting an account deletes its images and picture, and nobody else's", as
 
   await page.getByRole("button", { name: "Delete account" }).click();
   const question = page.getByRole("alertdialog");
+  await expect(question).toContainText("You also lose your 15 credits.");
+  const user = await withDb((db) => db.collection("users").findOne({ email }));
+  const entries = () =>
+    withDb((db) => db.collection("credit_ledger").countDocuments({ userId: user?._id }));
+  expect(await entries()).toBe(1);
   await question.getByLabel("Password", { exact: true }).fill("e2e-password-123");
   await question.getByRole("button", { name: "Delete account" }).click();
   await expect(page).toHaveURL("/");
   expect(stub.assets.size).toBe(1);
   expect(await withDb((db) => db.collection("users").countDocuments({ email }))).toBe(0);
+  expect(await entries()).toBe(0);
+  // The other user keeps theirs.
+  expect(await withDb((db) => db.collection("credit_ledger").countDocuments())).toBeGreaterThan(0);
 });

@@ -6,10 +6,12 @@ const mocks = vi.hoisted(() => ({
   deleteUserAssets: vi.fn(),
   takeAdminCall: vi.fn(),
   deleteMany: vi.fn(),
+  deleteCreditHistory: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/cloudinary", () => ({ deleteUserAssets: mocks.deleteUserAssets }));
+vi.mock("@/lib/credits", () => ({ deleteCreditHistory: mocks.deleteCreditHistory }));
 vi.mock("@/lib/hard-stops", () => ({
   ADMIN_CALLS_FOR_UPKEEP: 480,
   takeAdminCall: mocks.takeAdminCall,
@@ -34,6 +36,7 @@ it("deletes every batch of files, then the records", async () => {
   ]);
   expect(mocks.takeAdminCall).toHaveBeenCalledTimes(2);
   expect(mocks.deleteMany).toHaveBeenCalledTimes(3);
+  expect(mocks.deleteCreditHistory).toHaveBeenCalledWith(userId);
 });
 
 it("keeps the records when the files can't be deleted", async () => {
@@ -42,4 +45,5 @@ it("keeps the records when the files can't be deleted", async () => {
   mocks.takeAdminCall.mockResolvedValueOnce(false);
   await expect(deleteUserData(userId)).rejects.toThrow("budget");
   expect(mocks.deleteMany).not.toHaveBeenCalled();
+  expect(mocks.deleteCreditHistory).not.toHaveBeenCalled();
 });

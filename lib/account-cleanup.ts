@@ -1,5 +1,6 @@
 import "server-only";
 import { deleteUserAssets } from "@/lib/cloudinary";
+import { deleteCreditHistory } from "@/lib/credits";
 import { getDb } from "@/lib/db";
 import { ADMIN_CALLS_FOR_UPKEEP, takeAdminCall } from "@/lib/hard-stops";
 import { AlbumModel } from "@/models/album";
@@ -19,6 +20,7 @@ export const deleteUserData = async (userId: string) => {
   const db = await getDb();
   await ImageModel.deleteMany({ ownerId: userId });
   await AlbumModel.deleteMany({ ownerId: userId });
+  await deleteCreditHistory(userId);
   // Counters are "<userId>|<action>". The id is letters and digits only (checked by
   // deleteUserAssets), so it's safe in a pattern.
   await db

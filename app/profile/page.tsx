@@ -6,6 +6,7 @@ import ChangePasswordForm from "@/components/profile/change-password-form";
 import DeleteAccount from "@/components/profile/delete-account";
 import ProfileForm from "@/components/profile/profile-form";
 import { avatarUrl } from "@/lib/avatars";
+import { getCredits } from "@/lib/credits";
 import { getUser } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Profile" };
@@ -21,7 +22,7 @@ const ProfileSections = async () => {
       <AvatarForm name={user.name} avatarUrl={avatarUrl(user)} />
       <ProfileForm name={user.name} username={user.username ?? ""} />
       <ChangePasswordForm />
-      <DeleteAccount />
+      <DeleteAccount credits={await getCredits(user.id)} />
     </>
   );
 };

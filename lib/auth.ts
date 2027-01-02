@@ -6,6 +6,7 @@ import { nextCookies } from "better-auth/next-js";
 import { username } from "better-auth/plugins/username";
 import type { MongoClient } from "mongodb";
 import { deleteUserData } from "@/lib/account-cleanup";
+import { deleteCreditHistory, giveFreeCredits } from "@/lib/credits";
 import { getClient } from "@/lib/db";
 import { env } from "@/lib/env";
 
@@ -35,6 +36,25 @@ const createAuth = (client: MongoClient) =>
             console.error("Account clean-up failed; the account was kept");
             throw new APIError("SERVICE_UNAVAILABLE", { code: "ACCOUNT_CLEANUP_FAILED" });
           }
+        },
+        // Again, for credits that changed between the clean-up and now.
+        afterDelete: async (user) => {
+          await deleteCreditHistory(user.id).catch(() => {
+            console.error("Could not delete the last credit history of a deleted account");
+          });
+        },
+      },
+    },
+    databaseHooks: {
+      user: {
+        create: {
+          // Runs once the account is saved, so an error here would only tell the visitor
+          // that a sign-up that worked has failed. getCredits() gives them later instead.
+          after: async (user) => {
+            await giveFreeCredits(user.id).catch(() => {
+              console.error("Could not give a new user the free credits yet");
+            });
+          },
         },
       },
     },
