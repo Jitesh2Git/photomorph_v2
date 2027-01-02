@@ -1,4 +1,5 @@
 import "server-only";
+import type { ClientSession } from "mongodb";
 import { Types } from "mongoose";
 import { getClient, getDb } from "@/lib/db";
 import { CreditEntryModel } from "@/models/credit-entry";
@@ -46,6 +47,28 @@ export const getCredits = async (userId: string) => {
   if (user.credits !== undefined) return user.credits;
   await giveFreeCredits(userId);
   return (await read())?.credits ?? 0;
+};
+
+// Takes an AI edit's price, in the transaction that saves its version (lib/ai-edits.ts).
+// Returns false, and changes nothing, if the balance is too low.
+export const spendCredits = async (
+  session: ClientSession,
+  userId: string,
+  price: number,
+  edit: { imageId: string; n: number; op: string },
+) => {
+  const _id = new Types.ObjectId(userId);
+  const user = await (await usersCollection()).findOneAndUpdate(
+    { _id, credits: { $gte: price } },
+    { $inc: { credits: -price } },
+    { session, returnDocument: "after", projection: { credits: 1 } },
+  );
+  if (user?.credits === undefined) return false;
+  await CreditEntryModel.create(
+    [{ userId: _id, delta: -price, reason: "transform", balanceAfter: user.credits, ...edit }],
+    { session },
+  );
+  return true;
 };
 
 // Only for deleting an account (lib/account-cleanup.ts, lib/auth.ts).

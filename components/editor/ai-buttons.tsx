@@ -12,7 +12,8 @@ import {
 } from "lucide-react";
 import { type AiToolOp, isAiTool } from "@/components/editor/ai-tool";
 import { Button } from "@/components/ui/button";
-import { type AiEdit, type AiOp, type AiSource, aiProblem } from "@/lib/transforms/ai";
+import { creditsText } from "@/lib/credits-text";
+import { type AiEdit, type AiOp, type AiSource, aiProblem, priceOf } from "@/lib/transforms/ai";
 
 const EDITS: { op: AiOp; name: string; Icon: typeof Sparkles }[] = [
   { op: "restore", name: "Restore", Icon: Sparkles },
@@ -27,6 +28,8 @@ const EDITS: { op: AiOp; name: string; Icon: typeof Sparkles }[] = [
 
 type Props = {
   source: AiSource;
+  // The user's balance.
+  credits: number;
   // The AI edit that's running now.
   running: AiOp | null;
   // Any open panel.
@@ -36,22 +39,34 @@ type Props = {
   onRun: (edit: AiEdit) => void;
 };
 
-const AiButtons = ({ source, running, open, busy, onOpen, onRun }: Props) => {
+const AiButtons = ({ source, credits, running, open, busy, onOpen, onRun }: Props) => {
   const edits = EDITS.map((one) => ({
     ...one,
-    problem: aiProblem(one.op, source)?.message ?? null,
+    price: priceOf(one.op),
+    problem:
+      aiProblem(one.op, source)?.message ??
+      (priceOf(one.op) > credits
+        ? "You don't have enough credits for the edits that are switched off."
+        : null),
   }));
   // Edits with the same problem say it once.
   const problems = [...new Set(edits.flatMap(({ problem }) => problem ?? []))];
 
   return (
     <section aria-label="AI edits" className="flex flex-col gap-2">
+      <p className="text-sm text-muted-foreground">
+        You have {creditsText(credits)}. The number on a button is what the edit costs, if it works.
+      </p>
       <div className="flex flex-wrap gap-2">
-        {edits.map(({ op, name, Icon, problem }) => {
+        {edits.map(({ op, name, Icon, price, problem }) => {
           const content = (
             <>
               <Icon aria-hidden />
               {running === op ? "Working…" : name}
+              <span aria-hidden className="tabular-nums opacity-70">
+                {price}
+              </span>
+              <span className="sr-only">{creditsText(price)}</span>
             </>
           );
           return isAiTool(op) ? (

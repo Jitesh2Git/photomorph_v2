@@ -12,6 +12,9 @@ const mocks = vi.hoisted(() => ({
   takeAdminCall: vi.fn(),
   takeFromLimit: vi.fn(),
   giveBackToLimit: vi.fn(),
+  getCredits: vi.fn(),
+  spendCredits: vi.fn(),
+  abortTransaction: vi.fn(),
 }));
 
 const userId = "a".repeat(24);
@@ -20,7 +23,17 @@ const folder = `local/users/${userId}`;
 const fileId = `${folder}/edit-new`;
 
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/db", () => ({ getClient: async () => ({}) }));
+const session = {
+  withTransaction: (work: () => unknown) => work(),
+  abortTransaction: mocks.abortTransaction,
+};
+vi.mock("@/lib/db", () => ({
+  getClient: async () => ({ withSession: (work: (one: object) => unknown) => work(session) }),
+}));
+vi.mock("@/lib/credits", () => ({
+  getCredits: mocks.getCredits,
+  spendCredits: mocks.spendCredits,
+}));
 vi.mock("@/lib/cloudinary", () => ({
   ...{ makeAiFile: mocks.makeAiFile, getAsset: mocks.getAsset, getUsage: mocks.getUsage },
   deleteAsset: mocks.deleteAsset,
@@ -65,6 +78,8 @@ beforeEach(() => {
   mocks.getHardStop.mockResolvedValue(null);
   mocks.takeAdminCall.mockResolvedValue(true);
   mocks.takeFromLimit.mockResolvedValue(true);
+  mocks.getCredits.mockResolvedValue(15);
+  mocks.spendCredits.mockResolvedValue(true);
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -79,10 +94,14 @@ describe("applyAiEdit", () => {
       ...{ publicId: "photo", format: "jpg", edits: "c_crop", isOriginal: true },
     });
     expect(result).toMatchObject({ publicId: fileId, format: "jpg" });
-    expect(mocks.addVersion).toHaveBeenCalledWith(userId, imageId, {
+    const version = {
       ...{ op: "restore", params: {}, parent: 2, transformation: null, publicId: fileId },
-      ...{ width: 40, height: 30, format: "jpg", bytes: 5 },
-    });
+      ...{ width: 40, height: 30, format: "jpg", bytes: 5, cost: 2 },
+    };
+    expect(mocks.addVersion).toHaveBeenCalledWith(userId, imageId, version, session);
+    // Paid in the same transaction as the version.
+    const edit = { imageId, n: 3, op: "restore" };
+    expect(mocks.spendCredits.mock.calls).toEqual([[session, userId, 2, edit]]);
     expect(mocks.takeFromLimit).toHaveBeenCalledWith(userId, "ai-day", 100);
     expect(mocks.takeFromLimit).toHaveBeenCalledWith("app", "ai-day-everyone", 100);
     expect(mocks.deleteAsset).not.toHaveBeenCalled();
@@ -171,8 +190,44 @@ describe("applyAiEdit", () => {
     mocks.addVersion.mockResolvedValue({ ok: false, message: "Image not found." });
     expect(await applyAiEdit(userId, imageId, 1, restore)).toMatchObject({ ok: false });
     mocks.addVersion.mockRejectedValue(new Error("database down"));
+    mocks.findOne.mockResolvedValueOnce(image).mockResolvedValueOnce(null);
     await expect(applyAiEdit(userId, imageId, 1, restore)).rejects.toThrow("database down");
     expect(mocks.deleteAsset).toHaveBeenCalledTimes(3);
+    expect(mocks.spendCredits).not.toHaveBeenCalled();
+  });
+
+  it("refuses an edit the user can't pay for, and counts it towards no limit", async () => {
+    mocks.getCredits.mockResolvedValue(1);
+    expect(await applyAiEdit(userId, imageId, 1, restore)).toEqual({
+      ok: false,
+      message: "This edit costs 2 credits and you have 1.",
+    });
+    expect(mocks.takeFromLimit).not.toHaveBeenCalled();
+    expect(mocks.makeAiFile).not.toHaveBeenCalled();
+    expect(await applyAiEdit(userId, imageId, 1, { op: "upscale", params: {} })).toMatchObject({
+      ok: true,
+    });
+  });
+
+  it("undoes the version and deletes the file when the credits were spent meanwhile", async () => {
+    mocks.spendCredits.mockResolvedValue(false);
+    expect(await applyAiEdit(userId, imageId, 1, restore)).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("It cost nothing."),
+    });
+    expect(mocks.abortTransaction).toHaveBeenCalledTimes(1);
+    expect(mocks.deleteAsset).toHaveBeenCalledWith(fileId);
+  });
+
+  it("keeps the file when the edit was saved although the connection broke", async () => {
+    mocks.spendCredits.mockRejectedValue(new Error("connection lost"));
+    const saved = { versions: [{ n: 1 }, { n: 7, publicId: fileId }] };
+    mocks.findOne.mockResolvedValueOnce(image).mockResolvedValueOnce(saved);
+    expect(await applyAiEdit(userId, imageId, 1, restore)).toEqual({ ok: true, version: 7 });
+    // Nobody can tell: the file stays, and the user hears that something went wrong.
+    mocks.findOne.mockResolvedValueOnce(image).mockRejectedValueOnce(new Error("still down"));
+    await expect(applyAiEdit(userId, imageId, 1, restore)).rejects.toThrow("connection lost");
+    expect(mocks.deleteAsset).not.toHaveBeenCalled();
   });
 
   it.each([
