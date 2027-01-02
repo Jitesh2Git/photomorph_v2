@@ -1,8 +1,9 @@
 import "server-only";
-import { makeExport } from "@/lib/cloudinary";
+import { deleteExport, makeExport } from "@/lib/cloudinary";
 import { getClient } from "@/lib/db";
 import { checkDownloadsOpen, takeDownload } from "@/lib/downloads";
 import { takeEdit } from "@/lib/edits";
+import { ADMIN_CALLS_FOR_UPKEEP, takeAdminCall } from "@/lib/hard-stops";
 import { type ExportOptions, planExport } from "@/lib/transforms/export";
 import { findVersion } from "@/lib/versions";
 import { ImageModel } from "@/models/image";
@@ -32,8 +33,13 @@ export const exportVersion = async (
   const edits = [source.transformation, plan.transformation].filter(Boolean).join("/");
   const file = await makeExport(source.publicId, edits, format);
   if (!file) return refuse("The file couldn't be made. Try again.");
-  // Only now is its size known. The address isn't given out if it's over the limit.
+  // Only now is its size known. Over the limit, it's deleted again: it would take up storage.
   const tooMuch = await takeDownload(userId, file.bytes);
-  if (tooMuch) return tooMuch;
+  if (tooMuch) {
+    if (await takeAdminCall(ADMIN_CALLS_FOR_UPKEEP)) {
+      await deleteExport(source.publicId, edits, format).catch(() => {});
+    }
+    return tooMuch;
+  }
   return { ok: true as const, file: { ...file, format, title: image.title } };
 };

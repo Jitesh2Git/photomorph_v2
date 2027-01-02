@@ -142,6 +142,14 @@ export const makeExport = async (publicId: string, edits: string, format: string
   };
 };
 
+// Admin API: one call. Deletes a file makeExport made, and keeps the image and its other files.
+export const deleteExport = (publicId: string, edits: string, format: string) =>
+  cloudinary.api.delete_derived_by_transformation(
+    [publicId],
+    { raw_transformation: edits, format },
+    { type: DELIVERY_TYPE, invalidate: true },
+  );
+
 // Makes a new file from one version of an image, with an AI edit on it, in one paid call.
 // Slow edits answer { status: "pending" }: the file comes later.
 export const makeAiFile = (

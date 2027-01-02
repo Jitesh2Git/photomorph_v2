@@ -60,3 +60,13 @@ export const takeFromLimit = async (who: string, action: keyof typeof LIMITS, am
   );
   return !before || before.expiresAt <= now || before.count <= max - amount;
 };
+
+// Takes back what takeFromLimit just counted, for something that didn't happen after all.
+export const giveBackToLimit = async (who: string, action: keyof typeof LIMITS, amount = 1) => {
+  await (await getDb())
+    .collection<RateLimit>("user_rate_limits")
+    .updateOne(
+      { _id: `${who}|${action}`, expiresAt: { $gt: new Date() }, count: { $gte: amount } },
+      { $inc: { count: -amount } },
+    );
+};

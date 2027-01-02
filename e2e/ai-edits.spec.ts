@@ -167,7 +167,7 @@ test("failed and refused AI edits save nothing and leave no file", async ({ page
   // 200 of the 300 are used, although both failed: a third restore still fits, no more.
   stub.backgroundRemovals = 12;
   await run(page, "Remove background");
-  await expect(main.getByText("The app has used this month's background edits.")).toBeVisible();
+  await expect(main.getByText("The app has used this month's background removals.")).toBeVisible();
   await withDb((db) =>
     db
       .collection<{ _id: string }>("user_rate_limits")
@@ -175,6 +175,22 @@ test("failed and refused AI edits save nothing and leave no file", async ({ page
   );
   await run(page, "Restore");
   await expect(main.getByText("You've reached today's limit for AI edits.")).toBeVisible();
+
+  // Asking for backgrounds now uses up neither the user's limit nor everyone's.
+  const countOf = (limit: string) =>
+    withDb(async (db) => {
+      const limits = db.collection<{ _id: string; count: number }>("user_rate_limits");
+      return (await limits.findOne({ _id: limit }))?.count;
+    });
+  expect(await countOf("app|ai-day-everyone")).toBe(200);
+  await withDb((db) =>
+    db
+      .collection<{ _id: string }>("user_rate_limits")
+      .updateOne({ _id: `${userId}|ai-day` }, { $set: { count: 300 } }),
+  );
+  await run(page, "Remove background");
+  await expect(main.getByText("You've reached today's limit for AI edits.")).toBeVisible();
+  expect(await countOf("app|background-remove-day-everyone")).toBe(1);
 
   await setCloudinaryUsage(80);
   await run(page, "Restore");

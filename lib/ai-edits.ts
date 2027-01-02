@@ -6,7 +6,7 @@ import { addVersion } from "@/lib/edits";
 import { HARD_STOP_MESSAGES } from "@/lib/hard-stop-rules";
 import { ADMIN_CALLS_FOR_UPKEEP, getHardStop, takeAdminCall } from "@/lib/hard-stops";
 import { MAX_VERSIONS } from "@/lib/image-limits";
-import { takeFromLimit } from "@/lib/rate-limits";
+import { giveBackToLimit, takeFromLimit } from "@/lib/rate-limits";
 import { type AiEdit, planAiEdit } from "@/lib/transforms/ai";
 import { checkOrDelete, httpCode } from "@/lib/uploads";
 import { findVersion, isTransparent } from "@/lib/versions";
@@ -28,16 +28,16 @@ const addOnSchema = z.object({ cloudinary_ai: z.object({ usage: z.number().min(0
 const mayUseAddOn = async () => {
   if (!(await takeFromLimit("app", "background-remove-day-everyone"))) {
     return refuse(
-      "The app has reached today's limit for changing backgrounds. Try again tomorrow.",
+      "The app has reached today's limit for removing backgrounds. Try again tomorrow.",
     );
   }
   // Without a figure, it stops to be safe.
   const usage = (await takeAdminCall(ADMIN_CALLS_FOR_UPKEEP))
     ? addOnSchema.safeParse(await getUsage().catch(() => null))
     : null;
-  if (!usage?.success) return refuse("Changing backgrounds is unavailable right now.");
+  if (!usage?.success) return refuse("Removing backgrounds is unavailable right now.");
   if (usage.data.cloudinary_ai.usage >= MAX_BACKGROUND_REMOVALS) {
-    return refuse("The app has used this month's background edits. Try again next month.");
+    return refuse("The app has used this month's background removals. Try again next month.");
   }
   return null;
 };
@@ -47,16 +47,23 @@ const mayUseAddOn = async () => {
 const checkMayRun = async (userId: string, op: AiEdit["op"], cost: number) => {
   const stop = await getHardStop();
   if (stop) return refuse(HARD_STOP_MESSAGES[stop]);
-  // Replacing a background may use the add-on too: Cloudinary's docs don't say.
-  if (op === "background-remove" || op === "background-replace") {
-    const refusal = await mayUseAddOn();
-    if (refusal) return refusal;
-  }
+  // The user's own limit goes first: once it's reached, clicking on can't use up the few
+  // background removals that everyone shares.
   if (!(await takeFromLimit(userId, "ai-day", cost))) {
     return refuse("You've reached today's limit for AI edits. Try again tomorrow.");
   }
   if (!(await takeFromLimit("app", "ai-day-everyone", cost))) {
+    await giveBackToLimit(userId, "ai-day", cost);
     return refuse("The app has reached today's limit for AI edits. Try again tomorrow.");
+  }
+  if (op === "background-remove") {
+    const refusal = await mayUseAddOn();
+    if (refusal) {
+      // Cloudinary wasn't asked for anything.
+      await giveBackToLimit(userId, "ai-day", cost);
+      await giveBackToLimit("app", "ai-day-everyone", cost);
+      return refusal;
+    }
   }
   return null;
 };

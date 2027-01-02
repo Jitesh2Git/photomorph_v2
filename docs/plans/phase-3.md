@@ -196,7 +196,7 @@ Each merge deploys, so the limits land in the same step as the edits they protec
 7. **An upload that timed out here still arrived on Cloudinary,** so deleting after a timeout is needed.
 8. Prompts with accents, apostrophes and hyphens work.
 
-**Still open until the usage figure is complete (a day later):** whether background removal costs 75 transformations as well, and whether refused edits are charged. The limits assume both.
+**Settled on 2027-01-02:** background removal costs only the add-on quota, no transformations, and a refused object replace isn't charged. The limits assumed both cost something, so they're on the safe side.
 
 ## Decisions taken at review (2026-12-27)
 

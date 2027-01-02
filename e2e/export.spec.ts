@@ -13,6 +13,7 @@ test.beforeEach(async () => {
   stub.previews.length = 0;
   stub.failPreviews = false;
   stub.exportBytes = 1_500_000;
+  stub.deletedExports.length = 0;
   await setCloudinaryUsage(0);
   // Background removals have a limit for everyone.
   await withDb((db) => db.collection("user_rate_limits").deleteMany({}));
@@ -87,6 +88,9 @@ test("an export that isn't allowed or fails says why", async ({ page }) => {
   stub.exportBytes = 501 * 1024 * 1024;
   await button.click();
   await expect(panel.getByText(/^That's more than you can still download today/)).toBeVisible();
+  // The file is deleted again, the image isn't.
+  expect(stub.deletedExports).toEqual(["f_jpg,q_90/jpg"]);
+  expect(stub.assets.size).toBe(1);
   await setCloudinaryUsage(90);
   await button.click();
   await expect(panel.getByText(/^Downloads are paused/)).toBeVisible();

@@ -4,14 +4,22 @@ import { exportVersion } from "@/lib/exports";
 const mocks = vi.hoisted(() => ({
   findOne: vi.fn(),
   makeExport: vi.fn(),
+  deleteExport: vi.fn(),
   getHardStop: vi.fn(),
   takeFromLimit: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/db", () => ({ getClient: async () => ({}) }));
-vi.mock("@/lib/cloudinary", () => ({ makeExport: mocks.makeExport }));
-vi.mock("@/lib/hard-stops", () => ({ getHardStop: mocks.getHardStop }));
+vi.mock("@/lib/cloudinary", () => ({
+  makeExport: mocks.makeExport,
+  deleteExport: mocks.deleteExport,
+}));
+vi.mock("@/lib/hard-stops", () => ({
+  ADMIN_CALLS_FOR_UPKEEP: 480,
+  getHardStop: mocks.getHardStop,
+  takeAdminCall: async () => true,
+}));
 vi.mock("@/lib/rate-limits", () => ({ takeFromLimit: mocks.takeFromLimit }));
 vi.mock("@/models/image", () => ({
   ImageModel: { findOne: (filter: object) => ({ lean: async () => mocks.findOne(filter) }) },
@@ -34,6 +42,7 @@ beforeEach(() => {
     ],
   });
   mocks.makeExport.mockResolvedValue(file);
+  mocks.deleteExport.mockResolvedValue({});
   mocks.getHardStop.mockResolvedValue(null);
   mocks.takeFromLimit.mockResolvedValue(true);
 });
@@ -70,16 +79,19 @@ describe("exportVersion", () => {
     expect(mocks.makeExport).not.toHaveBeenCalled();
   });
 
-  it("gives no address when the file is over the download limits, or failed", async () => {
+  it("deletes a file over the download limits, and gives no address for it", async () => {
     for (const limit of ["zip-mb-day", "zip-mb-day-everyone"]) {
       mocks.takeFromLimit.mockImplementation(async (_, action) => action !== limit);
       const result = await run(1);
       expect(result.ok).toBe(false);
       expect(result).not.toHaveProperty("file");
+      const edits = "c_limit,h_10,w_10/f_jpg,q_80";
+      expect(mocks.deleteExport).toHaveBeenLastCalledWith("photo", edits, "jpg");
     }
     mocks.takeFromLimit.mockResolvedValue(true);
     mocks.makeExport.mockResolvedValue(null);
     expect(await run(1)).toMatchObject({ ok: false });
+    expect(mocks.deleteExport).toHaveBeenCalledTimes(2);
   });
 
   it("always looks for the image among the user's own", async () => {

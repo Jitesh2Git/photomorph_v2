@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   getHardStop: vi.fn(),
   takeAdminCall: vi.fn(),
   takeFromLimit: vi.fn(),
+  giveBackToLimit: vi.fn(),
 }));
 
 const userId = "a".repeat(24);
@@ -33,7 +34,10 @@ vi.mock("@/lib/hard-stops", () => ({
   getHardStop: mocks.getHardStop,
   takeAdminCall: mocks.takeAdminCall,
 }));
-vi.mock("@/lib/rate-limits", () => ({ takeFromLimit: mocks.takeFromLimit }));
+vi.mock("@/lib/rate-limits", () => ({
+  takeFromLimit: mocks.takeFromLimit,
+  giveBackToLimit: mocks.giveBackToLimit,
+}));
 vi.mock("@/models/image", () => ({
   ImageModel: { findOne: (filter: object) => ({ lean: async () => mocks.findOne(filter) }) },
 }));
@@ -127,6 +131,22 @@ describe("applyAiEdit", () => {
     expect(mocks.deleteAsset).toHaveBeenCalledWith(fileId);
   });
 
+  it("takes nothing from everyone's background removals once the user's limit is reached", async () => {
+    mocks.takeFromLimit.mockImplementation(async (_who, action) => action !== "ai-day");
+    expect(await applyAiEdit(userId, imageId, 1, cutOut)).toMatchObject({ ok: false });
+    expect(mocks.takeFromLimit.mock.calls).toEqual([[userId, "ai-day", 75]]);
+    expect(mocks.giveBackToLimit).not.toHaveBeenCalled();
+  });
+
+  it("gives the cost back when the background limit refuses", async () => {
+    mocks.getUsage.mockResolvedValue({ cloudinary_ai: { usage: 12 } });
+    expect(await applyAiEdit(userId, imageId, 1, cutOut)).toMatchObject({ ok: false });
+    expect(mocks.giveBackToLimit.mock.calls).toEqual([
+      [userId, "ai-day", 75],
+      ["app", "ai-day-everyone", 75],
+    ]);
+  });
+
   it("says when the object to replace isn't found", async () => {
     mocks.makeAiFile.mockRejectedValue({ http_code: 400 });
     const replace = { op: "object-replace" as const, params: { from: "bee", to: "bird" } };
@@ -134,11 +154,14 @@ describe("applyAiEdit", () => {
     expect(result).toMatchObject({ ok: false, message: expect.stringContaining("“bee”") });
   });
 
-  it("counts replacing a background as a background edit too", async () => {
-    mocks.getUsage.mockResolvedValue({ cloudinary_ai: { usage: 12 } });
+  it("replaces a background even when no removals are left", async () => {
+    mocks.getUsage.mockResolvedValue({ cloudinary_ai: { usage: 15 } });
     const replace = { op: "background-replace" as const, params: {} };
-    expect(await applyAiEdit(userId, imageId, 1, replace)).toMatchObject({ ok: false });
-    expect(mocks.makeAiFile).not.toHaveBeenCalled();
+    expect(await applyAiEdit(userId, imageId, 1, replace)).toMatchObject({ ok: true });
+    expect(mocks.takeFromLimit.mock.calls).toEqual([
+      [userId, "ai-day", 230],
+      ["app", "ai-day-everyone", 230],
+    ]);
   });
 
   it("deletes a result that breaks the rules, or that no version can use", async () => {

@@ -33,6 +33,12 @@ describe("exports", () => {
     expect(plan({ format: "png" }, strip)).toHaveProperty("width", 20_000);
   });
 
+  it("refuse more than 25 megapixels", () => {
+    const huge = { width: 12_213, height: 12_360 };
+    expect(plan({}, huge)).toHaveProperty("message");
+    expect(plan({ longestSide: 5000 }, huge)).toHaveProperty("height", 5000);
+  });
+
   it("accept only known options", () => {
     const good = { format: "jpg", quality: 90, longestSide: null };
     const bad = [

@@ -30,6 +30,8 @@ export class CloudinaryStub {
   // how large an export is said to be.
   readonly previews: string[] = [];
   exportBytes = 1_500_000;
+  // Exports deleted again, as "<transformation>/<format>".
+  readonly deletedExports: string[] = [];
   failPreviews = false;
   // AI edits: the transformation of every one, how the next ones end, and how many of the
   // 15 monthly background removals are used.
@@ -207,6 +209,11 @@ export class CloudinaryStub {
     }
     if (request.method === "DELETE" && path === resources) {
       const query = new URLSearchParams(`${url.searchParams}&${body}`);
+      // Only a file made from an image, not the image itself.
+      if (query.get("keep_original") === "true") {
+        this.deletedExports.push(query.get("transformations") ?? "");
+        return { status: 200, json: { deleted: {} } };
+      }
       const prefix = query.get("prefix");
       const ids = prefix
         ? [...this.assets.keys()].filter((id) => id.startsWith(prefix))
