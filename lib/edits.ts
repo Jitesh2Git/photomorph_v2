@@ -1,4 +1,5 @@
 import "server-only";
+import type { ClientSession } from "mongodb";
 import { Types } from "mongoose";
 import { makePreview } from "@/lib/cloudinary";
 import { getClient } from "@/lib/db";
@@ -16,6 +17,8 @@ const TOO_MANY = refuse(`An image can have up to ${MAX_VERSIONS} versions.`);
 
 type NewVersion = Pick<ImageFields["versions"][number], "op" | "params" | "transformation"> & {
   parent: number;
+  // In credits; missing for a free edit.
+  cost?: number;
   // An AI result's own file.
   publicId?: string;
   format?: ImageFields["format"];
@@ -26,12 +29,18 @@ type NewVersion = Pick<ImageFields["versions"][number], "op" | "params" | "trans
 
 // Adds a version and makes it the current one. It's saved only if the image still has as
 // many versions as when its number was chosen, so two edits at once can't share a number:
-// the second one tries again with the next.
-export const addVersion = async (userId: string, imageId: string, version: NewVersion) => {
+// the second one tries again with the next. With a `session` it's part of that transaction,
+// and MongoDB makes the second one start again.
+export const addVersion = async (
+  userId: string,
+  imageId: string,
+  version: NewVersion,
+  session?: ClientSession,
+) => {
   await getClient();
   const mine = { _id: new Types.ObjectId(imageId), ownerId: new Types.ObjectId(userId) };
   for (;;) {
-    const image = await ImageModel.findOne(mine, { "versions.n": 1 }).lean();
+    const image = await ImageModel.findOne(mine, { "versions.n": 1 }, { session }).lean();
     if (!image) return NOT_FOUND;
     const count = image.versions.length;
     if (count >= MAX_VERSIONS) return TOO_MANY;
@@ -39,6 +48,7 @@ export const addVersion = async (userId: string, imageId: string, version: NewVe
     const { modifiedCount } = await ImageModel.updateOne(
       { ...mine, versions: { $size: count } },
       { $push: { versions: { ...version, n } }, $set: { currentVersion: n } },
+      { session },
     );
     if (modifiedCount === 1) return { ok: true as const, version: n };
   }

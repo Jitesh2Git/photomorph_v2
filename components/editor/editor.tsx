@@ -23,9 +23,10 @@ const BASIC_TOOLS = { crop: CropTool, resize: ResizeTool, filters: FiltersTool }
 
 type Props = {
   image: { id: string; title: string; currentVersion: number; versions: EditorVersion[] };
+  credits: number;
 };
 
-const Editor = ({ image: { id, title, currentVersion, versions } }: Props) => {
+const Editor = ({ image: { id, title, currentVersion, versions }, credits }: Props) => {
   // The version shown as "before": the original until another one is picked.
   const [comparedWith, setComparedWith] = useState(1);
   const [tool, setTool] = useState<Tool | null>(null);
@@ -88,6 +89,7 @@ const Editor = ({ image: { id, title, currentVersion, versions } }: Props) => {
         </div>
         <AiButtons
           source={current}
+          credits={credits}
           running={running}
           open={tool}
           busy={saving}

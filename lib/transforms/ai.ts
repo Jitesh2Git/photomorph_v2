@@ -3,8 +3,9 @@ import { MAX_IMAGE_PIXELS } from "@/lib/image-limits";
 import type { Size } from "@/lib/transforms/basic";
 
 // The AI edits: what each one accepts, the Cloudinary transformation it becomes, and its
-// cost in Cloudinary transformations (LOCKED.md). The browser only ever sends an edit's
-// name and params, and uses this table to switch off what can't work.
+// cost in Cloudinary transformations and its price in credits (LOCKED.md). The browser only
+// ever sends an edit's name and params, and uses this table to show prices and to switch off
+// what can't work.
 
 // `transparent`: parts of the picture are see-through, because its background was removed.
 export type AiSource = Size & { transparent: boolean };
@@ -72,6 +73,8 @@ const SMALL_PIXELS = 250_000;
 
 const define = <Schema extends z.ZodType>(edit: {
   schema: Schema;
+  // What the user pays. `cost` below is what it uses at Cloudinary.
+  credits: number;
   // Cloudinary refuses see-through parts, or fills them with white.
   needsBackground: boolean;
   // A reason that has nothing to do with the params.
@@ -84,11 +87,13 @@ const every = (all: boolean) => (all ? ";multiple_true" : "");
 
 const AI_EDITS = {
   restore: define({
+    credits: 2,
     schema: NO_PARAMS,
     needsBackground: true,
     plan: () => ({ transformation: "e_gen_restore", cost: 100, format: "jpg" }),
   }),
   upscale: define({
+    credits: 1,
     schema: NO_PARAMS,
     needsBackground: true,
     problem: ({ width, height }) =>
@@ -102,12 +107,14 @@ const AI_EDITS = {
     }),
   }),
   "background-remove": define({
+    credits: 2,
     schema: NO_PARAMS,
     needsBackground: true,
     // WebP keeps the see-through parts, and is far smaller than PNG.
     plan: () => ({ transformation: "e_background_removal", cost: 75, format: "webp" }),
   }),
   fill: define({
+    credits: 1,
     schema: z.object({
       shape: z.enum(Object.keys(FILL_SHAPES) as [FillShape, ...FillShape[]]),
       prompt: optionalPrompt,
@@ -130,6 +137,7 @@ const AI_EDITS = {
     },
   }),
   remove: define({
+    credits: 1,
     schema: z.object({ prompt, all: z.boolean() }),
     needsBackground: true,
     plan: ({ prompt, all }) => ({
@@ -139,6 +147,7 @@ const AI_EDITS = {
     }),
   }),
   recolor: define({
+    credits: 1,
     schema: z.object({ prompt, color: z.string().regex(/^[0-9a-f]{6}$/), all: z.boolean() }),
     needsBackground: true,
     plan: ({ prompt, color, all }) => ({
@@ -148,6 +157,7 @@ const AI_EDITS = {
     }),
   }),
   "object-replace": define({
+    credits: 3,
     schema: z.object({ from: prompt, to: prompt }),
     needsBackground: true,
     plan: ({ from, to }) => ({
@@ -158,6 +168,7 @@ const AI_EDITS = {
     }),
   }),
   "background-replace": define({
+    credits: 5,
     schema: z.object({ prompt: optionalPrompt }),
     // A cut-out gets a new background.
     needsBackground: false,
@@ -170,6 +181,8 @@ const AI_EDITS = {
 };
 
 export type AiOp = keyof typeof AI_EDITS;
+
+export const priceOf = (op: AiOp) => AI_EDITS[op].credits;
 
 const edit = <Op extends AiOp>(op: Op) =>
   z.object({ op: z.literal(op), params: AI_EDITS[op].schema as (typeof AI_EDITS)[Op]["schema"] });

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { creditsText } from "@/lib/credits-text";
 import {
   type AiEdit,
   type AiOp,
@@ -18,6 +19,7 @@ import {
   fillSize,
   MAX_PROMPT_LENGTH,
   planAiEdit,
+  priceOf,
 } from "@/lib/transforms/ai";
 
 type TextField = { name: "prompt" | "from" | "to"; label: string; example: string };
@@ -102,7 +104,7 @@ const AiTool = ({ title, version, busy, op, onRun, onCancel }: Props) => {
     <>
       <Panel
         label={tool.label}
-        save={tool.run}
+        save={`${tool.run} (${creditsText(priceOf(op))})`}
         saving="Working…"
         busy={busy}
         canSave={op !== "fill" || shape !== null}

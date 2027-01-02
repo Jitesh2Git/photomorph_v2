@@ -278,7 +278,11 @@ Plan: `docs/plans/phase-4.md` (reviewed 2027-01-02).
   - Note: `charge` and `addPurchase` come with the steps that use them (3 and 5). The balance in the menu becomes a link in step 4, when `/credits` exists.
   - Note: Better Auth doesn't know about `credits`: sending it with a sign-up or a profile update does nothing, and it isn't in the session (tested).
   - Note: the delete dialog says how many credits are lost. The history is deleted before the account, and once more after it, for a change in between.
-- [ ] 3. **Charging:** AI edits cost credits, in one transaction with the version; balance and prices in the editor
+- [x] 3. **Charging:** AI edits cost credits, in one transaction with the version; balance and prices in the editor
+  - Note: prices are in the table in `lib/transforms/ai.ts` (`priceOf`), next to the Cloudinary cost. The balance is checked before the daily limits, so a refusal for too few credits uses none of them.
+  - Note: `saveAndCharge()` (`lib/ai-edits.ts`) saves the version, the charge and the history entry in one transaction. If the credits were spent meanwhile, it undoes the version and the file is deleted.
+  - Note: after a database error at the very end, the app first looks whether the version was saved after all. If so, it keeps the file; if nobody can tell, it keeps it too.
+  - Note: tested with six edits at the same moment and 3 credits: exactly three are saved and paid. Nothing ran on real Cloudinary in this step; the user tries one edit after the merge.
 - [ ] 4. **Credit history:** the `/credits` page
 - [ ] 5. **Stripe webhook:** sandboxes and keys (user), settings, packs, signed webhook, e2e stand-in
 - [ ] 6. **Stripe checkout:** buying a pack, coming back from Stripe

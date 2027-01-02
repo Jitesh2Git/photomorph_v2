@@ -1,13 +1,15 @@
 import "server-only";
 import { z } from "zod";
 import { deleteAsset, getAsset, getUsage, makeAiFile, newEditId } from "@/lib/cloudinary";
+import { getCredits, spendCredits } from "@/lib/credits";
+import { creditsText } from "@/lib/credits-text";
 import { getClient } from "@/lib/db";
 import { addVersion } from "@/lib/edits";
 import { HARD_STOP_MESSAGES } from "@/lib/hard-stop-rules";
 import { ADMIN_CALLS_FOR_UPKEEP, getHardStop, takeAdminCall } from "@/lib/hard-stops";
 import { MAX_VERSIONS } from "@/lib/image-limits";
 import { giveBackToLimit, takeFromLimit } from "@/lib/rate-limits";
-import { type AiEdit, planAiEdit } from "@/lib/transforms/ai";
+import { type AiEdit, planAiEdit, priceOf } from "@/lib/transforms/ai";
 import { checkOrDelete, httpCode } from "@/lib/uploads";
 import { findVersion, isTransparent } from "@/lib/versions";
 import { ImageModel } from "@/models/image";
@@ -43,10 +45,16 @@ const mayUseAddOn = async () => {
 };
 
 // May this user run this AI edit now? Returns why not, or null. Counts towards the limits,
-// and a failed edit isn't given back: Cloudinary may still charge for it.
+// and a failed edit isn't given back: Cloudinary may still charge for it. Credits are only
+// looked at here; they're taken once the edit has worked.
 const checkMayRun = async (userId: string, op: AiEdit["op"], cost: number) => {
   const stop = await getHardStop();
   if (stop) return refuse(HARD_STOP_MESSAGES[stop]);
+  const price = priceOf(op);
+  const credits = await getCredits(userId);
+  if (credits < price) {
+    return refuse(`This edit costs ${creditsText(price)} and you have ${credits}.`);
+  }
   // The user's own limit goes first: once it's reached, clicking on can't use up the few
   // background removals that everyone shares.
   if (!(await takeFromLimit(userId, "ai-day", cost))) {
@@ -105,6 +113,38 @@ const makeFile = async (
   return file ? { ok: true as const, file } : refuse("The edit took too long. Try again later.");
 };
 
+type NewVersion = Parameters<typeof addVersion>[2] & { publicId: string };
+
+// Adds the version and takes its price in one transaction: both happen, or neither.
+const saveAndCharge = async (userId: string, imageId: string, version: NewVersion) => {
+  const { op } = version;
+  const price = priceOf(op as AiEdit["op"]);
+  const client = await getClient();
+  return client.withSession((session) =>
+    session.withTransaction(async () => {
+      const added = await addVersion(userId, imageId, { ...version, cost: price }, session);
+      if (!added.ok) return added;
+      if (!(await spendCredits(session, userId, price, { imageId, n: added.version, op }))) {
+        // Undoes the version.
+        await session.abortTransaction();
+        return refuse(
+          "Your credits were spent on something else while this edit ran, so it wasn't saved. It cost nothing.",
+        );
+      }
+      return added;
+    }),
+  );
+};
+
+// The number of the version that uses this file, or null for none.
+const versionWithFile = async (userId: string, imageId: string, publicId: string) => {
+  const image = await ImageModel.findOne(
+    { _id: imageId, ownerId: userId, "versions.publicId": publicId },
+    { "versions.n": 1, "versions.publicId": 1 },
+  ).lean();
+  return image?.versions.find((version) => version.publicId === publicId)?.n ?? null;
+};
+
 // Runs an AI edit on version `from` and saves the result as a new version with a file of its
 // own (decision 0010). The edit must have been checked by aiEditSchema.
 export const applyAiEdit = async (userId: string, imageId: string, from: number, edit: AiEdit) => {
@@ -126,6 +166,7 @@ export const applyAiEdit = async (userId: string, imageId: string, from: number,
   const publicId = newEditId(userId);
   // The new file belongs to no version until the end: whatever goes wrong, it's deleted.
   const discard = () => deleteAsset(publicId).catch(() => {});
+  let version: NewVersion;
   try {
     const made = await makeFile(
       userId,
@@ -141,15 +182,27 @@ export const applyAiEdit = async (userId: string, imageId: string, from: number,
     if (!checked.ok) return refuse("The result is too large to save. Try a smaller image.");
 
     const { asset } = checked;
-    const added = await addVersion(userId, imageId, {
+    version = {
       ...{ op: edit.op, params: edit.params, transformation: null, parent: from, publicId },
       ...{ width: asset.width, height: asset.height, format: asset.format, bytes: asset.bytes },
-    });
-    // The image was deleted meanwhile, or got its last version.
+    };
+  } catch (error) {
+    await discard();
+    throw error;
+  }
+
+  try {
+    const added = await saveAndCharge(userId, imageId, version);
+    // The image was deleted meanwhile, got its last version, or the credits ran out.
     if (!added.ok) await discard();
     return added;
   } catch (error) {
-    await discard();
+    // If the connection broke at the very end, the edit may be saved and paid for after all.
+    const n = await versionWithFile(userId, imageId, publicId).catch(() => undefined);
+    if (n) return { ok: true as const, version: n };
+    // When that can't be read either, the file stays: an unused file is better than a paid
+    // edit without its picture.
+    if (n === null) await discard();
     throw error;
   }
 };

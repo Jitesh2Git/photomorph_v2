@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aiEditSchema, aiProblem, fillSize, planAiEdit } from "@/lib/transforms/ai";
+import { aiEditSchema, aiProblem, fillSize, planAiEdit, priceOf } from "@/lib/transforms/ai";
 
 const photo = { width: 1200, height: 800, transparent: false };
 const cutOut = { ...photo, transparent: true };
@@ -8,6 +8,17 @@ const plan = (op: string, source = photo, params: object = {}) =>
 const accepts = (op: string, params: object) => aiEditSchema.safeParse({ op, params }).success;
 
 describe("AI edits", () => {
+  it("have the prices in LOCKED.md", () => {
+    expect(priceOf("restore")).toBe(2);
+    expect(priceOf("upscale")).toBe(1);
+    expect(priceOf("background-remove")).toBe(2);
+    expect(priceOf("fill")).toBe(1);
+    expect(priceOf("remove")).toBe(1);
+    expect(priceOf("recolor")).toBe(1);
+    expect(priceOf("object-replace")).toBe(3);
+    expect(priceOf("background-replace")).toBe(5);
+  });
+
   it("know their transformation and cost", () => {
     expect(plan("restore")).toMatchObject({ transformation: "e_gen_restore", cost: 100 });
     expect(plan("upscale")).toMatchObject({ transformation: "e_upscale", cost: 100 });

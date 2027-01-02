@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import Editor from "@/components/editor/editor";
 import { Button } from "@/components/ui/button";
+import { getCredits } from "@/lib/credits";
 import { getEditorImage } from "@/lib/images";
 import { getUserId } from "@/lib/session";
 import { objectIdSchema } from "@/lib/validation/library";
@@ -30,7 +31,7 @@ const EditorContent = async ({ params }: { params: Params }) => {
       <h1 className="font-heading text-3xl font-semibold tracking-tight break-words">
         {image.title}
       </h1>
-      <Editor key={image.id} image={image} />
+      <Editor key={image.id} image={image} credits={await getCredits(userId)} />
     </>
   );
 };

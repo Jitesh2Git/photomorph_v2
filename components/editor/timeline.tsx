@@ -5,6 +5,7 @@ import { goToVersionAction } from "@/app/library/[id]/actions";
 import LocalTime from "@/components/local-time";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
+import { creditsText } from "@/lib/credits-text";
 import type { EditorVersion } from "@/lib/images";
 
 type Props = {
@@ -32,7 +33,7 @@ const Timeline = ({ imageId, versions, currentVersion, comparedWith, busy, onCom
       <h2 className="font-heading text-lg font-medium">Versions</h2>
       {error && <FieldError>{error}</FieldError>}
       <ol className="flex flex-col gap-2">
-        {versions.toReversed().map(({ n, label, parent, createdAt, width, height }) => {
+        {versions.toReversed().map(({ n, label, parent, cost, createdAt, width, height }) => {
           const isCurrent = n === currentVersion;
           return (
             <li
@@ -52,7 +53,8 @@ const Timeline = ({ imageId, versions, currentVersion, comparedWith, busy, onCom
                 Version {n}
                 {/* Only worth saying when it isn't simply the version before. */}
                 {parent !== null && parent !== n - 1 && `, made from version ${parent}`} · {width} ×{" "}
-                {height} · <LocalTime date={createdAt} />
+                {height}
+                {cost > 0 && ` · ${creditsText(cost)}`} · <LocalTime date={createdAt} />
               </p>
               {!isCurrent && (
                 <div className="flex flex-wrap gap-2">

@@ -287,7 +287,7 @@ sequenceDiagram
 
 ## 8. AI edit, saved as a file
 
-Decision 0010. The credits (marked Phase 4) aren't built yet.
+Decisions 0010 and 0011.
 
 ```mermaid
 sequenceDiagram
@@ -299,8 +299,7 @@ sequenceDiagram
   U->>A: image id, version, op, params
   A->>D: load image where ownerId = session user
   A->>A: cost and transformation from the server table
-  A->>D: hard stop? daily limits left?
-  A->>D: Phase 4: enough credits?
+  A->>D: hard stop? enough credits? daily limits left?
   alt refused
     A-->>U: error, nothing sent to Cloudinary
   end
@@ -314,9 +313,8 @@ sequenceDiagram
     A->>C: delete the file
     A-->>U: error, no version saved
   else success
-    A->>D: images.push(version n+1 with its own file)
-    A->>D: Phase 4: same transaction, credits -cost and credit_ledger
-    Note over A,C: image gone meanwhile? the file is deleted
+    A->>D: one transaction: version n+1 with its own file, credits -price, credit_ledger
+    Note over A,C: image gone or credits spent meanwhile? nothing saved, the file is deleted
     A-->>U: new version, signed preview URL
   end
 ```

@@ -103,13 +103,14 @@ export const getEditorImage = async (userId: string, id: string) => {
     id: image._id.toString(),
     title: image.title,
     currentVersion: image.currentVersion,
-    versions: image.versions.flatMap(({ n, op, params, parent, createdAt }) => {
+    versions: image.versions.flatMap(({ n, op, params, parent, cost, createdAt }) => {
       const version = findVersion(image, n);
       if (!version) return [];
       return {
         n,
         parent: parent ?? null,
         label: describeEdit(op, params),
+        cost,
         createdAt: createdAt.toISOString(),
         width: version.width,
         height: version.height,
